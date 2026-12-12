@@ -40,7 +40,7 @@ Only `demo.excalidraw` is in git. The rest of `spaces/` is ignored, because a fo
 | Access | It opens | Where it is kept |
 |---|---|---|
 | **Password** | The app. Without it, no data leaves, except through a read-only link | Variable `APP_PASSWORD` of the `server` container. When empty, the app opens without it |
-| **Space key** (UUID) | All the scenes of a user, to read and to change | localStorage of their browser, MCP setting of their Claude Code |
+| **Space key** (UUID) | All the scenes of a user, to read and to change | localStorage of their browser, MCP setting of their AI tool |
 | **Read-only link** (UUID) | One scene only, without a password and without any way to change it | `shares.json` |
 
 - **Session**: a correct password sets a cookie signed with it (`HttpOnly`, `SameSite=Lax`), valid for 30 days. Changing the password closes all sessions.
@@ -107,6 +107,7 @@ excalimotion/
     Login.tsx          asks for the password
     View.tsx           page of a read-only link
     Editor.tsx         the Excalidraw editor, its menu, the animation panel
+    Connect.tsx        address and token for an AI tool
     Timeline.tsx       steps bar and its thumbnails
     Traces.tsx         what changes at the step shown, in orange on the drawing
     doc.ts             the full scene, the step shown, undo and redo
@@ -263,7 +264,7 @@ Without a password: `login`, `uploads`, `shares` and `/mcp`. All the others answ
 
 ## Claude Code connection
 
-The editor menu, "Connect Claude Code", copies this command with the space key:
+The editor menu, "Connect an AI…", gives the address of `/mcp` and the space key as a bearer token, for any MCP client over HTTP. It also gives the lines for the `config.toml` of Codex, and this command for Claude Code:
 
 ```
 claude mcp add --scope user --transport http excalimotion http://localhost:8095/mcp --header "Authorization: Bearer <key>"

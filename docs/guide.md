@@ -60,11 +60,12 @@ A file is 500 MB at most. YouTube needs the Internet, the rest does not.
 - "Stop sharing", in the menu, cuts the link for everyone. A new share gives a different link.
 - The link works only on this PC, until you [use your own domain](#use-your-own-domain).
 
-## Claude Code
+## Connect an AI
 
-- Keep the scene open in a tab while Claude works: the editor does the drawing.
-- To add a media file, give Claude the path of an image, a GIF or a video, or a YouTube address.
-- The connect command contains the key of your space: do not share it.
+- Keep the scene open in a tab while the AI works: the editor does the drawing.
+- To add a media file, give the AI the path of an image, a GIF or a video, or a YouTube address.
+- Menu, then "Connect an AI…", gives the address and the token (a bearer token) for any tool that supports MCP over HTTP, the command for Claude Code, and the lines for Codex.
+- The token is the key of your space, and the command and the lines contain it: do not share them.
 
 ## Set a password
 

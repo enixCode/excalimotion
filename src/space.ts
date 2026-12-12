@@ -48,9 +48,15 @@ export async function readShared(token: string): Promise<Shared> {
   return { ...((await response.json()) as Omit<Shared, "mediaUrl">), mediaUrl: `${url}/media` };
 }
 
+export const mcpAddress = () => `${location.origin}/mcp`;
+
 /** Type it once in a terminal: Claude Code then reaches this space, from all its projects. */
 export const claudeCommand = (key: string) =>
-  `claude mcp add --scope user --transport http excalimotion ${location.origin}/mcp --header "Authorization: Bearer ${key}"`;
+  `claude mcp add --scope user --transport http excalimotion ${mcpAddress()} --header "Authorization: Bearer ${key}"`;
+
+/** Paste it at the end of ~/.codex/config.toml. `codex mcp add` would need an environment variable, set in a different way on each system. */
+export const codexConfig = (key: string) =>
+  `[mcp_servers.excalimotion]\nurl = "${mcpAddress()}"\nhttp_headers = { Authorization = "Bearer ${key}" }\n`;
 
 /** Opens an access link: this browser now uses this space. */
 export async function openAccessLink() {

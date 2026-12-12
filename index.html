@@ -61,7 +61,19 @@
   .player nav button { font: inherit; color: inherit; background: #ececf4; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   .player nav button:disabled { opacity: 0.4; cursor: default; }
   .player nav output { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
-  @media (pointer: coarse) { .player nav button, .actions .settings :is(input, select, button), .timeline header button { min-height: 44px; } .timeline header button.icon { width: 44px; } .scene > button:last-child { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .player nav button, .connect button, .actions .settings :is(input, select, button), .timeline header button { min-height: 44px; } .timeline header button.icon { width: 44px; } .scene > button:last-child { width: 44px; height: 44px; } }
+  .connect { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 12px; font: 14px/1.4 system-ui, sans-serif; color: #1e1e1e; background: #fff; border: 1px solid #d0d4da; border-radius: 8px; }
+  .connect.dark { color: #e3e3e8; background: #232329; border-color: #3d3d47; }
+  .connect::backdrop { background: rgb(0 0 0 / 0.4); }
+  .connect h2 { margin: 0 0 4px; font-size: 16px; }
+  .connect p { margin: 0; }
+  .connect dl { margin: 8px 0; }
+  .connect dl > div { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgb(128 128 128 / 0.25); }
+  .connect dt { font-weight: 600; }
+  .connect dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .connect button { min-width: 64px; min-height: 28px; padding: 3px 8px; font: inherit; color: inherit; background: rgb(128 128 128 / 0.18); border: 0; border-radius: 6px; cursor: pointer; }
+  .connect > button { display: block; margin: 8px 0 0 auto; }
+  .connect :focus-visible { outline: 2px solid #1971c2; outline-offset: 1px; }
   .page { font: 15px/1.5 system-ui, sans-serif; padding: 16px; }
   .page button { font: inherit; margin-top: 10px; padding: 5px 10px; cursor: pointer; }
   .page input { display: block; box-sizing: border-box; width: 100%; max-width: 320px; font: inherit; padding: 5px 8px; }

@@ -16,7 +16,7 @@ Draw in Excalidraw, add steps, click "Play": your diagram is animated. For a cou
 - **Animated arrows**: they draw themselves, show moving dashes, or carry a moving dot.
 - **Videos, GIFs and YouTube** inside the drawing, which start at their step.
 - **A read-only link** to show a scene that nobody else can change.
-- **Claude Code** can draw and animate for you while you watch.
+- **Claude, Codex or another AI that supports MCP**, can draw and animate for you while you watch.
 - **Your drawings stay on your PC**: no account, no online service.
 
 ## Install
@@ -54,13 +54,13 @@ Sizes, zoom, links between two frames, videos: everything is in the [guide](docs
 
 Menu, then "Copy the read-only link". The person sees the presentation, then the drawing, and cannot change anything. "Stop sharing" cuts the link.
 
-## Draw with Claude Code
+## Draw with an AI
 
-1. Menu, then "Connect Claude Code": a command is copied.
-2. Paste it in a terminal, then restart Claude Code.
+1. Menu, then "Connect an AI…".
+2. Copy what your tool needs: the command for Claude Code, the lines for Codex, or the address and the token for another tool. Then restart the tool.
 3. Keep the scene open in a tab and ask, for example: "In the demo scene, add a frame that explains RAG in 4 steps."
 
-Ctrl+Z undoes what Claude did.
+Ctrl+Z undoes what the AI did.
 
 ## Good to know
 

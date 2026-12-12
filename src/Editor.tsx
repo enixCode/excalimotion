@@ -4,12 +4,13 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NAME_RULE, validName } from "../server/names.ts";
 import { type Effect, EFFECTS, framesOf } from "../server/short.ts";
+import { Connect } from "./Connect.tsx";
 import type { Doc } from "./doc.ts";
 import { FORMATS, formatOf, sizeIn } from "./formats.ts";
 import { canLink, effectOf, isObject, stepOf, twinsOf, versionsOf } from "./links.ts";
 import { dropVideo, imageId } from "./media.ts";
 import { Player, type Playing } from "./play/Player.tsx";
-import { accessLink, claudeCommand, readingLink, type Space } from "./space.ts";
+import { accessLink, readingLink, type Space } from "./space.ts";
 import { arriveAt, canRevert, link, resize, revert, setEffect, unlink } from "./steps.ts";
 import { openScene } from "./sync.ts";
 import { useTheme } from "./theme.ts";
@@ -50,6 +51,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
   const { doc } = sync;
   const revision = useSyncExternalStore(doc.subscribe, doc.revision);
   const [playing, setPlaying] = useState<Playing>();
+  const [connecting, setConnecting] = useState(false);
   const [activeId, setActiveId] = useState("");
   const [open, setOpen] = useState(() => !localStorage.getItem(CLOSED));
   const selection = useRef("");
@@ -77,7 +79,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
 
   // Undo is the one of doc.ts: the one of Excalidraw does not know the hidden steps. Its buttons and its shortcuts stay.
   useEffect(() => {
-    if (!api || playing) return;
+    if (!api || playing || connecting) return;
     const onKey = (event: KeyboardEvent) => {
       const key = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase();
       const action = { z: event.shiftKey ? doc.redo : doc.undo, y: doc.redo, s: save }[key || ""];
@@ -107,7 +109,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
       removeEventListener("click", onClick, true);
       for (const stop of leave) stop();
     };
-  }, [api, playing]);
+  }, [api, playing, connecting]);
 
   // Excalidraw hides what goes out of a frame. After a format change, an object can be entirely outside: it then stays visible, so you can put it back.
   useEffect(() => {
@@ -326,13 +328,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
           >
             Copy my access link
           </MainMenu.Item>
-          <MainMenu.Item
-            onSelect={() =>
-              copy(claudeCommand(space.key), "Command copied. Paste it in a terminal, then restart Claude Code. It contains your key: do not share it.")
-            }
-          >
-            Connect Claude Code
-          </MainMenu.Item>
+          <MainMenu.Item onSelect={() => setConnecting(true)}>Connect an AI…</MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.LoadScene />
           <MainMenu.Item onSelect={save} shortcut="Ctrl+S">Save to a file</MainMenu.Item>
@@ -357,6 +353,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
         onShow={(frame, step) => api && show(api, frame, step)}
       />
       {playing && <Player {...playing} dark={theme === "dark"} onClose={() => setPlaying(undefined)} />}
+      {connecting && <Connect token={space.key} dark={theme === "dark"} onClose={() => setConnecting(false)} />}
       {problem && (
         <p role="alert" className="notice floating">
           {problem}
