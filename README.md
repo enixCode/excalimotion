@@ -79,7 +79,7 @@ Chaque navigateur le demande une fois, puis tous les 30 jours. Changer le mot de
 - **Dessiner** avec l'éditeur Excalidraw complet, en français, en thème clair ou sombre selon ton système.
 - **Ne jamais enregistrer** : chaque modification est sauvegardée toute seule.
 - **Garder une copie** : Ctrl+S télécharge la scène avec toutes ses étapes. « Ouvrir » la remet à la place du dessin.
-- **Avoir plusieurs scènes** : menu, puis « Nouvelle scène… ».
+- **Avoir plusieurs scènes** : menu, puis « Nouvelle scène… ». La croix à côté d'un nom supprime la scène pour toujours.
 - **Garder tes scènes pour toi** : chaque navigateur a son propre espace, sans compte.
 - **Retrouver ton espace dans un autre navigateur** : menu, puis « Copier mon lien d'accès ». Garde ce lien, car lui seul rend l'accès à tes scènes.
 - **Demander à Claude Code de dessiner et d'animer** : menu, puis « Connecter Claude Code », et colle la commande dans un terminal. Garde la scène ouverte dans un onglet pendant que Claude travaille.

@@ -21,6 +21,7 @@ export function openScene(url: string, mediaUrl: string, setProblem: (problem: s
   let sentSettings = "";
   let api: ExcalidrawImperativeAPI;
   let isLoaded = false;
+  let isDeleted = false;
   let tab = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,6 +44,7 @@ export function openScene(url: string, mediaUrl: string, setProblem: (problem: s
   async function send(leaving?: boolean) {
     clearTimeout(timer);
     timer = undefined;
+    if (isDeleted) return; // une modification en attente recréerait la scène
     if (doc.busy && !leaving) return sendSoon();
     doc.flush();
     const elements = [...doc.scene.values()].filter((element) => sent.get(element.id) !== element.versionNonce);
@@ -101,6 +103,10 @@ export function openScene(url: string, mediaUrl: string, setProblem: (problem: s
     on("change", ({ origin, ...change }: Change & { origin: Origin }) => {
       recovered();
       loaded.promise.then(() => receive(change, origin));
+    });
+    on("deleted", () => {
+      isDeleted = true;
+      location.replace("/");
     });
     on("job", async ({ id, ...job }: Job & { id: string }) => {
       await loaded.promise;

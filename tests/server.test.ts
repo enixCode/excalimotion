@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { createSpace, listScenes, spaceFolder } from "../server/spaces.ts";
 import { saveMedia } from "../server/media.ts";
 import { isFile, validName } from "../server/names.ts";
-import { Change, Scene } from "../server/scenes.ts";
+import { Change, deleteScene, Scene, sceneIn } from "../server/scenes.ts";
 
 let path: string;
 let scene: Scene;
@@ -55,6 +55,16 @@ test("l'onglet qui envoie une modification ne la reçoit pas en retour, les autr
   scene.apply(change(element("1", 1, 10)), "tab", tab);
   assert.deepEqual(own, ["scene"]);
   assert.deepEqual(messages.map((m) => m.event), ["scene", "change"]);
+});
+
+test("une scène supprimée prévient ses onglets, et une nouvelle scène du même nom est vide", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "space-"));
+  for (const name of ["llm", "agents"]) sceneIn(folder, name).apply(change(element("1", 1, 10)), "tab");
+  t.after(sceneIn(folder, "llm").join((event) => messages.push({ event, data: null })));
+  deleteScene(folder, "llm");
+  assert.deepEqual([listScenes(folder), messages.map((m) => m.event)], [["agents"], ["scene", "deleted"]]);
+  assert.deepEqual([sceneIn(folder, "llm").read().length, sceneIn(folder, "agents").read().length], [0, 1]);
+  deleteScene(folder, "jamais enregistrée");
 });
 
 test("un fichier illisible n'est jamais écrasé", () => {
@@ -122,7 +132,7 @@ test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude
   const ask = async (url: string, method = "GET", headers: Record<string, string> = {}, body?: string) => app.request(url, { method, headers: { ...json, ...headers }, body });
   const login = (password: unknown) => ask("/api/login", "POST", {}, JSON.stringify({ password }));
 
-  const locked = [["/api/spaces", "POST"], [`/api/spaces/${key}`], [`/api/spaces/${key}/demo/events`], [`/api/spaces/${key}/demo/changes`, "POST"], [`/api/spaces/${key}/demo/share`, "POST"], [`/api/spaces/${key}/demo/share`, "DELETE"], [`/api/spaces/${key}/media/0123456789abcdef.mp4`], ["/api/jobs/x", "POST"], ["/api/autre"]];
+  const locked = [["/api/spaces", "POST"], [`/api/spaces/${key}`], [`/api/spaces/${key}/demo/events`], [`/api/spaces/${key}/demo/changes`, "POST"], [`/api/spaces/${key}/demo/share`, "POST"], [`/api/spaces/${key}/demo/share`, "DELETE"], [`/api/spaces/${key}/demo`, "DELETE"], [`/api/spaces/${key}/media/0123456789abcdef.mp4`], ["/api/jobs/x", "POST"], ["/api/autre"]];
   for (const [url, method] of locked) assert.equal((await ask(url, method)).status, 401, url);
   for (const wrong of ["", "secret", undefined, null, ["secret d'essai", 1]]) assert.equal((await login(wrong)).status, 401);
   assert.equal((await ask(`/api/spaces/${key}`, "GET", { cookie: `session=${Date.now() + 1e9}.faux` })).status, 401, "une session inventée");
@@ -147,6 +157,13 @@ test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude
 
   assert.equal((await ask(`/api/spaces/${key}/demo/share`, "DELETE", { cookie })).status, 204);
   assert.equal((await ask(`/api/shares/${token}`)).status, 404, "partage arrêté");
-  assert.notEqual(await share(), token);
+  const last = await share();
+  assert.notEqual(last, token);
+
+  assert.equal((await ask(`/api/spaces/${key}/${encodeURIComponent("../demo")}`, "DELETE", { cookie })).status, 400);
+  assert.equal((await ask(`/api/spaces/${key}/demo`, "DELETE", { cookie })).status, 204);
+  assert.equal((await ask(`/api/shares/${last}`)).status, 404, "le lien d'une scène supprimée");
+  assert.deepEqual(await (await ask(`/api/spaces/${key}`, "GET", { cookie })).json(), { scenes: [], shared: [] });
+  assert.ok(existsSync(join(root, "spaces/demo.excalidraw")), "le modèle des nouveaux espaces reste");
   process.chdir(here);
 });

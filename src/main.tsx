@@ -17,6 +17,10 @@ async function start() {
     document.title = `${shared.name}, excali-motion`;
     return root.render(<View {...shared} />);
   }
+  if (!page) {
+    const scenes = (await mySpace())?.scenes ?? [];
+    return location.replace(`/edit/${encodeURIComponent(scenes.includes("demo") ? "demo" : scenes.find(validName) ?? "demo")}`);
+  }
   if (page !== "edit" || !validName(scene)) throw new Error(`Cette adresse n'ouvre aucune scène. ${NAME_RULE}`);
   const space = await mySpace();
   document.title = `${scene}, excali-motion`;

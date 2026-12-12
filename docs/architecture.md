@@ -249,8 +249,9 @@ Sans mot de passe : `login`, `uploads`, `shares` et `/mcp`. Toutes les autres r�
 | `POST /api/spaces/:key/media` | Enregistre un fichier et renvoie son nom |
 | `PUT /api/uploads/:id/:name` | Même chose pour Claude, avec une adresse valable 10 minutes |
 | `GET /api/spaces/:key/media/:name` | Le fichier, entier ou en partie (`Range`) |
-| `GET /api/spaces/:key/:scene/events` | Flux vers l'onglet : scène complète, puis modifications et demandes de Claude |
+| `GET /api/spaces/:key/:scene/events` | Flux vers l'onglet : scène complète, puis modifications, demandes de Claude et suppression |
 | `POST /api/spaces/:key/:scene/changes` | Modifications d'un onglet |
+| `DELETE /api/spaces/:key/:scene` | Supprime la scène et son lien de lecture. Ses onglets ouverts passent à une autre scène |
 | `POST` et `DELETE /api/spaces/:key/:scene/share` | Donne le jeton de lecture de la scène, ou arrête son partage |
 | `GET /api/shares/:token` | La scène partagée |
 | `GET /api/shares/:token/media/:name` | Un fichier, seulement s'il est dans cette scène |

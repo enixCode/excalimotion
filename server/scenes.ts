@@ -1,7 +1,7 @@
 // Une scène : son fichier, ses éléments en mémoire (supprimés compris) et les onglets ouverts dessus.
 // Une modification, d'un onglet ou du disque, est toujours une liste d'éléments : la version la plus haute de chacun gagne.
 import { randomInt } from "node:crypto";
-import { existsSync, readFileSync, renameSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 
@@ -24,7 +24,7 @@ type Element = z.infer<typeof Element>;
 export type Change = z.infer<typeof Change>;
 /** D'où vient une modification : le dessin d'un onglet, ou un outil (Claude, un éditeur de texte, git). */
 export type Origin = "tab" | "tool";
-export type Tab = (event: "tab" | "scene" | "change" | "problem" | "job", data: unknown) => void;
+export type Tab = (event: "tab" | "scene" | "change" | "deleted" | "problem" | "job", data: unknown) => void;
 
 // La même règle que reconcileElements d'Excalidraw, pour que le serveur et les onglets gardent le même élément.
 const wins = (next: Element, current?: Element) =>
@@ -78,6 +78,12 @@ export class Scene {
     this.#readDisk();
     this.#merge({ ...change, elements: change.elements.filter((element) => wins(element, this.#elements.get(element.id))) }, origin, from);
     this.#write();
+  }
+
+  /** Efface le fichier. Les onglets ouverts quittent la scène, sinon ils la réécriraient. */
+  delete() {
+    rmSync(this.#path, { force: true });
+    for (const tab of this.#tabs) tab("deleted", null);
   }
 
   #onDisk = () => {
@@ -150,11 +156,19 @@ export class Scene {
 }
 
 const scenes = new Map<string, Scene>();
+const pathOf = (folder: string, name: string) => join(folder, `${name}.excalidraw`);
+const idOf = (path: string) => path.toLowerCase(); // sous Windows, « LLM » et « llm » sont le même fichier
 
 /** La scène d'un espace, la même pour tous ceux qui l'ouvrent. Le nom est déjà vérifié par validName. */
 export function sceneIn(folder: string, name: string) {
-  const path = join(folder, `${name}.excalidraw`);
-  const id = path.toLowerCase(); // sous Windows, « LLM » et « llm » sont le même fichier
+  const path = pathOf(folder, name);
+  const id = idOf(path);
   if (!scenes.has(id)) scenes.set(id, new Scene(path));
   return scenes.get(id)!;
+}
+
+/** Une nouvelle scène du même nom sera vide : l'ancienne sort aussi de la mémoire. */
+export function deleteScene(folder: string, name: string) {
+  sceneIn(folder, name).delete();
+  scenes.delete(idOf(pathOf(folder, name)));
 }

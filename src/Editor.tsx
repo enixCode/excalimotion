@@ -43,8 +43,9 @@ const CLOSED = "excali-motion.timeline-closed";
 export function Editor({ space, scene }: { space: Space; scene: string }) {
   const [problem, setProblem] = useState("");
   const mediaUrl = `/api/spaces/${space.key}/media`;
-  const sceneUrl = `/api/spaces/${space.key}/${encodeURIComponent(scene)}`;
-  const [sync] = useState(() => openScene(sceneUrl, mediaUrl, setProblem));
+  const urlOf = (name: string) => `/api/spaces/${space.key}/${encodeURIComponent(name)}`;
+  const [sync] = useState(() => openScene(urlOf(scene), mediaUrl, setProblem));
+  const [scenes, setScenes] = useState(() => [...new Set([...space.scenes, scene])]);
   const [api, setApi] = useState<ExcalidrawImperativeAPI>();
   const { doc } = sync;
   const revision = useSyncExternalStore(doc.subscribe, doc.revision);
@@ -137,9 +138,22 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     api?.setToast({ message, closable: true, duration: 8000 });
   }
 
+  /** undefined : la demande a échoué, et c'est dit à l'écran. */
+  async function ask(method: "POST" | "DELETE", url: string) {
+    const response = await fetch(url, { method, headers: { "content-type": "application/json" } }).catch(() => undefined);
+    if (response?.ok) return response;
+    api?.setToast({ message: "Le serveur ne répond pas. Recommence dans un instant.", closable: true });
+  }
+
+  /** Les onglets ouverts sur la scène la quittent, celui-ci compris (sync.ts). */
+  async function remove(name: string) {
+    if (!confirm(`Supprimer la scène « ${name} » ? Son dessin et son lien de lecture sont effacés pour toujours.`)) return;
+    if (await ask("DELETE", urlOf(name))) setScenes((scenes) => scenes.filter((other) => other !== name));
+  }
+
   async function share(method: "POST" | "DELETE") {
-    const response = await fetch(`${sceneUrl}/share`, { method, headers: { "content-type": "application/json" } }).catch(() => undefined);
-    if (!response?.ok) return api?.setToast({ message: "Le serveur ne répond pas. Recommence dans un instant.", closable: true });
+    const response = await ask(method, `${urlOf(scene)}/share`);
+    if (!response) return;
     setIsShared(method === "POST");
     if (method === "DELETE") return api?.setToast({ message: "Partage arrêté : le lien de lecture ne marche plus.", closable: true });
     const { token } = (await response.json()) as { token: string };
@@ -289,10 +303,15 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
       >
         <MainMenu>
           <MainMenu.Group title="Mes scènes">
-            {[...new Set([...space.scenes, scene])].map((name) => (
-              <MainMenu.Item key={name} selected={name === scene} onSelect={() => goTo(name)}>
-                {name}
-              </MainMenu.Item>
+            {scenes.map((name) => (
+              <div key={name} className="scene">
+                <MainMenu.Item selected={name === scene} onSelect={() => goTo(name)}>
+                  {name}
+                </MainMenu.Item>
+                <button type="button" aria-label={`Supprimer la scène « ${name} »`} title="Supprimer" onClick={() => remove(name)}>
+                  <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                </button>
+              </div>
             ))}
             <MainMenu.Item onSelect={newScene}>Nouvelle scène…</MainMenu.Item>
           </MainMenu.Group>

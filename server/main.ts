@@ -12,7 +12,7 @@ import { Answer, answerJob } from "./jobs.ts";
 import { serveMcp } from "./mcp.ts";
 import { saveMedia, uploadFolder } from "./media.ts";
 import { FILES, isFile, NAME_RULE, validName } from "./names.ts";
-import { Change, sceneIn, type Tab } from "./scenes.ts";
+import { Change, deleteScene, sceneIn, type Tab } from "./scenes.ts";
 import { closeShare, findShare, openShare, sharedScenes } from "./shares.ts";
 import { createSpace, listScenes, spaceFolder } from "./spaces.ts";
 
@@ -120,6 +120,15 @@ app.post("/api/spaces/:key/:scene/share", (c) => {
 app.delete("/api/spaces/:key/:scene/share", (c) => {
   sceneOf(c);
   closeShare(ROOT, c.req.param("key"), c.req.param("scene"));
+  return c.body(null, 204);
+});
+
+app.delete("/api/spaces/:key/:scene", (c) => {
+  const folder = folderOf(c);
+  const name = c.req.param("scene");
+  if (!validName(name)) throw new HTTPException(400, { message: NAME_RULE });
+  closeShare(ROOT, c.req.param("key"), name);
+  deleteScene(folder, name);
   return c.body(null, 204);
 });
 
