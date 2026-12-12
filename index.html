@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>excali-motion</title>
+<title>excalimotion</title>
 <style>
   html, body, #root, .app { height: 100%; margin: 0; }
   .app { display: flex; flex-direction: column; }
@@ -13,7 +13,7 @@
   .actions { position: relative; display: flex; gap: 6px; }
   .actions .settings { position: absolute; right: 0; top: calc(100% + 8px); width: 248px; padding: 8px; box-sizing: border-box; border-radius: 8px; background: var(--island-bg-color); box-shadow: var(--shadow-island); display: grid; gap: 6px; font: 13px/1.4 system-ui, sans-serif; color: var(--text-primary-color); pointer-events: all; }
   .actions.mobile .settings { right: auto; left: 0; }
-  .actions.beside .settings { right: 92px; } /* à gauche du panneau de taille d'Excalidraw (Alt+/) */
+  .actions.beside .settings { right: 92px; } /* to the left of the Excalidraw size panel (Alt+/) */
   .actions .settings :is(label, .size) { display: grid; grid-template-columns: 96px 1fr; align-items: center; }
   .actions .settings output { padding: 3px 6px; font-variant-numeric: tabular-nums; }
   .actions .settings :is(input, select, button) { box-sizing: border-box; width: 100%; min-height: 28px; padding: 3px 6px; font: inherit; color: inherit; border: 1px solid var(--default-border-color); border-radius: 6px; background: var(--input-bg-color); }
@@ -27,7 +27,7 @@
   .scene > button:last-child:hover { color: #c92a2a; background: rgb(128 128 128 / 0.15); }
   .scene > button:last-child:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
   .traces { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: hidden; }
-  .traces.dark, .timeline.dark canvas { filter: invert(93%) hue-rotate(180deg); } /* le même filtre que l'éditeur */
+  .traces.dark, .timeline.dark canvas { filter: invert(93%) hue-rotate(180deg); } /* the same filter as the editor */
   .timeline { flex: none; font: 13px/1.4 system-ui, sans-serif; color: #1e1e1e; background: #fff; border-top: 1px solid #d0d4da; }
   .timeline.dark { color: #e3e3e8; background: #232329; border-color: #3d3d47; }
   .timeline header { display: flex; align-items: center; gap: 4px; padding: 3px 8px; }
@@ -49,14 +49,14 @@
   .timeline li button[data-shown] { border-color: #a9b3be; }
   .timeline li button[aria-current] { border-color: #1971c2; font-weight: 600; }
   .timeline canvas { display: block; background: #fff; border-radius: 2px; outline: 1px solid #d0d4da; }
-  .actions.mobile { position: fixed; left: 16px; top: 112px; } /* la barre d'outils prend toute la largeur */
+  .actions.mobile { position: fixed; left: 16px; top: 112px; } /* the toolbar takes the full width */
   .player { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; margin: 0; padding: 0; border: 0; outline: 0; display: flex; flex-direction: column; }
-  .player.dark { filter: invert(93%) hue-rotate(180deg); } /* le même filtre que l'éditeur */
+  .player.dark { filter: invert(93%) hue-rotate(180deg); } /* the same filter as the editor */
   .player .screen { flex: 1; position: relative; overflow: hidden; }
   .player .stage { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; overflow: hidden; }
   .player .stage > * { position: absolute; overflow: visible; transform-origin: 0 0; }
   .player .stage :is(video, img, iframe) { position: absolute; object-fit: fill; }
-  .player.dark .stage :is(video, img, iframe) { filter: invert(100%) hue-rotate(180deg) saturate(1.25); } /* le filtre d'Excalidraw pour ses images */
+  .player.dark .stage :is(video, img, iframe) { filter: invert(100%) hue-rotate(180deg) saturate(1.25); } /* the Excalidraw filter for its images */
   .player nav { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 6px; font: 14px/1.4 system-ui, sans-serif; color: #1e1e1e; }
   .player nav button { font: inherit; color: inherit; background: #ececf4; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   .player nav button:disabled { opacity: 0.4; cursor: default; }
@@ -67,7 +67,7 @@
   .page input { display: block; box-sizing: border-box; width: 100%; max-width: 320px; font: inherit; padding: 5px 8px; }
   .page .notice:not(:first-child) { margin-top: 10px; }
 </style>
-<script>window.EXCALIDRAW_ASSET_PATH = "/"; // polices servies ici, sinon Excalidraw les prend sur un CDN</script>
+<script>window.EXCALIDRAW_ASSET_PATH = "/"; // fonts served here, otherwise Excalidraw takes them from a CDN</script>
 </head>
 <body>
 <div id="root"></div>

@@ -1,24 +1,24 @@
-// Ce que la lecture montre, étape par étape : des pièces, dans l'ordre des calques, et un cadrage.
+// What the playback shows, step by step: pieces, in layer order, and a framing.
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { framesOf } from "../../server/short.ts";
 import { changesAt, isObject, keyOf, labelOf, objectsAt, stepOf } from "../links.ts";
 
 type Elements = readonly ExcalidrawElement[];
 export type View = { frame: ExcalidrawElement; step: number };
-/** Ce qui bouge d'un seul bloc. Le texte d'une boîte est une pièce à part : il ne se déforme pas quand elle grandit. */
+/** What moves as one block. The text of a box is a separate piece: it is not distorted when the box grows. */
 export type Piece = { key: string; object: ExcalidrawElement; elements: ExcalidrawElement[] };
 export type Box = { x: number; y: number; width: number; height: number };
 
 const stepsOf = (scene: Elements, frame: ExcalidrawElement) =>
   [...new Set([1, ...scene.filter((element) => element.frameId === frame.id && isObject(element)).flatMap(changesAt)])].sort((a, b) => a - b);
 
-/** Toute la lecture : les étapes de chaque frame, sauf celles où rien ne change. */
+/** The whole playback: the steps of each frame, except those where nothing changes. */
 export const viewsOf = (scene: Elements): View[] => framesOf(scene).flatMap((frame) => stepsOf(scene, frame).map((step) => ({ frame, step })));
 
-/** Un rectangle nommé « caméra » ne se dessine pas : il donne le cadrage. */
+/** A rectangle named "camera" is not drawn: it gives the framing. The old text "caméra" still works, because existing drawings use it. */
 function isCamera(scene: Elements, object: ExcalidrawElement) {
   const label = object.type === "rectangle" && labelOf(scene, object);
-  return Boolean(label && label.type === "text" && label.originalText.trim().toLowerCase() === "caméra");
+  return Boolean(label && label.type === "text" && ["camera", "caméra"].includes(label.originalText.trim().toLowerCase()));
 }
 
 export function framingOf(scene: Elements, { frame, step }: View): Box {
@@ -37,12 +37,12 @@ export function piecesOf(scene: Elements, { frame, step }: View): Piece[] {
       taken.add(key);
       const text = labelOf(scene, object);
       if (!text) return [{ key, object, elements: [object] }];
-      // Le texte d'une flèche reste avec elle : Excalidraw interrompt le trait derrière lui.
+      // The text of an arrow stays with it: Excalidraw interrupts the line behind it.
       if (object.type === "arrow") return [{ key, object, elements: [object, text] }];
-      return [{ key, object, elements: [object] }, { key: `${key} texte`, object, elements: [text] }];
+      return [{ key, object, elements: [object] }, { key: `${key} text`, object, elements: [text] }];
     });
 }
 
-/** Les objets qui arrivent entrent de haut en bas, puis de gauche à droite. Les flèches passent en dernier. */
+/** Objects that arrive enter from top to bottom, then from left to right. Arrows come last. */
 export const entranceOrder = (pieces: Piece[]) =>
   [...new Set(pieces.map(({ object }) => object))].sort((a, b) => Number(a.type === "arrow") - Number(b.type === "arrow") || a.y - b.y || a.x - b.x);

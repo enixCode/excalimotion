@@ -1,4 +1,4 @@
-// Passe d'une étape à l'autre, puis d'une frame à l'autre. Excalidraw dessine chaque pièce en SVG, le navigateur l'anime (Web Animations). Rien n'est écrit dans la scène.
+// Goes from one step to the next, then from one frame to the next. Excalidraw draws each piece in SVG, the browser animates it (Web Animations). Nothing is written in the scene.
 import { exportToSvg, getCommonBounds } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
@@ -7,31 +7,31 @@ import { effectOf } from "../links.ts";
 import { type Box, entranceOrder, framingOf, type Piece, piecesOf, type View } from "./frames.ts";
 
 type Film = HTMLVideoElement | HTMLImageElement | HTMLIFrameElement;
-/** Une pièce dessinée. Un film (vidéo, GIF, YouTube) a un cadre vide, rempli quand il est à l'écran. */
+/** A drawn piece. A film (video, GIF, YouTube) has an empty frame, filled when it is on screen. */
 type Drawn = Piece & { node: SVGSVGElement | HTMLElement; box: Box; film?: Film };
 
 const TIMING = { duration: 700, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "backwards" } as const;
-const CASCADE = 400; // ms entre la première et la dernière entrée
-const LOOP = "loop"; // le nom des animations sans fin
+const CASCADE = 400; // ms between the first and the last entrance
+const LOOP = "loop"; // the name of the endless animations
 const STYLES = ["d", "fill", "stroke", "strokeWidth", "fillOpacity", "strokeOpacity", "opacity", "transform", "x", "y", "width", "height"] as const;
 
 const partsOf = (node: Drawn["node"]) => [...node.querySelectorAll<SVGElement>("g, path, rect, text, use")];
 const formOf = (part: SVGElement) => part.tagName + (part.getAttribute("d")?.replace(/[^A-Z]/g, "") ?? part.textContent);
 const hasPath = ({ node }: Drawn) => node.querySelector("path") !== null;
 
-/** Deux dessins qui ne diffèrent que par des nombres et des couleurs : le navigateur sait passer de l'un à l'autre. */
+/** Two drawings that differ only by numbers and colors: the browser can go from one to the other. */
 function sameForm(a: Drawn, b: Drawn) {
   const [from, to] = [partsOf(a.node), partsOf(b.node)];
   return from.length === to.length && from.every((part, i) => formOf(part) === formOf(to[i])) && (!hasPath(b) || CSS.supports("d", 'path("M0 0")'));
 }
 
-/** La transformation qui pose un dessin, fait pour `to`, à l'emplacement de `from`. */
+/** The transform that puts a drawing, made for `to`, at the place of `from`. */
 const place = (from: Box, to: Box, stretch: boolean) =>
   stretch
     ? `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${to.width ? from.width / to.width : 1}, ${to.height ? from.height / to.height : 1})`
     : `translate(${from.x - to.x + (from.width - to.width) / 2}px, ${from.y - to.y + (from.height - to.height) / 2}px)`;
 
-/** Le trait et ses couleurs, de l'ancien dessin au nouveau. Les deux sont dans la page. */
+/** The stroke and its colors, from the old drawing to the new one. Both are in the page. */
 function reshape(a: Drawn, b: Drawn) {
   const from = partsOf(a.node);
   partsOf(b.node).forEach((part, i) => {
@@ -39,7 +39,7 @@ function reshape(a: Drawn, b: Drawn) {
     const changed = STYLES.filter((style) => before[style] !== after[style]);
     if (changed.length) part.animate(Object.fromEntries(changed.map((style) => [style, [before[style], after[style]]])), TIMING);
   });
-  // Le point reste sur sa flèche pendant qu'elle bouge.
+  // The dot stays on its arrow while it moves.
   const tracks = [a, b].map(({ node, object }) => object.type === "arrow" && `path("${arrowParts(node, object).track}")`);
   if (tracks[0] && tracks[1]) b.node.querySelector("circle")?.animate({ offsetPath: tracks as string[] }, TIMING);
 }
@@ -50,24 +50,24 @@ function svgNode(tag: string, attributes: Record<string, string | number>) {
   return node;
 }
 
-/** Le trait d'une flèche, ses pointes, et le tracé que suivent les effets. */
+/** The line of an arrow, its heads, and the path that the effects follow. */
 function arrowParts(node: Drawn["node"], object: ExcalidrawLinearElement) {
   const group = node.querySelector("path")!.closest<SVGElement>("g[stroke-linecap]")!;
   const [line, ...heads] = group.children as unknown as SVGElement[];
   const sketched = line.querySelector("path")!.getAttribute("d")!;
-  // Excalidraw trace une courbe d'un seul trait, mais une ligne droite segment par segment.
+  // Excalidraw draws a curve in one single stroke, but a straight line segment by segment.
   const track = object.roundness && object.points.length > 2 ? sketched.match(/^M[^M]*/)![0] : `M${object.points.join("L")}`;
   return { line, heads, track };
 }
 
-/** Une animation sans fin. Toutes partent du même instant : un point ne saute pas quand sa flèche change de frame. */
+/** An endless animation. All start at the same instant: a dot does not jump when its arrow changes frame. */
 function loop(node: Element, keyframes: Keyframe[], duration: number) {
   const animation = node.animate(keyframes, { duration, iterations: Infinity });
   animation.id = LOOP;
   animation.startTime = 0;
 }
 
-/** Les effets qui tournent tant que la flèche est là : pointillés qui défilent, point qui la parcourt. */
+/** The effects that run as long as the arrow is there: moving dashes, a dot that travels along it. */
 function addLoop(svg: SVGSVGElement, arrow: ExcalidrawLinearElement) {
   const { line, track } = arrowParts(svg, arrow);
   if (effectOf(arrow) === "flow") {
@@ -86,11 +86,11 @@ function addLoop(svg: SVGSVGElement, arrow: ExcalidrawLinearElement) {
 
 let traces = 0;
 
-/** La flèche se dessine du départ à l'arrivée, puis sa pointe et son texte apparaissent. */
+/** The arrow is drawn from its start to its end, then its head and its text appear. */
 function drawArrow({ node, object }: Drawn, delay: number) {
   if (object.type !== "arrow") return;
   const { line, heads, track } = arrowParts(node, object);
-  // Un masque suit le tracé et découvre le trait : un trait pointillé garde ainsi ses pointillés.
+  // A mask follows the path and uncovers the line: a dashed line thus keeps its dashes.
   const mask = svgNode("mask", { id: `trace-${++traces}`, maskUnits: "userSpaceOnUse", x: -9999, y: -9999, width: 19999, height: 19999 });
   const trace = svgNode("path", { d: track, fill: "none", stroke: "#fff", "stroke-width": object.strokeWidth * 2 + 20, pathLength: 1, "stroke-dasharray": "1 2" });
   mask.append(trace);
@@ -115,7 +115,7 @@ function leave({ node }: Drawn, duration = 400, transform = "none") {
   const animation = node.animate({ opacity: [1, 0], transform: ["none", transform] }, { ...TIMING, duration, fill: "both" });
   const done = () => {
     node.remove();
-    animation.cancel(); // ce dessin resservira si on revient à sa frame
+    animation.cancel(); // this drawing will be used again if you come back to its frame
   };
   animation.finished.then(done, () => {});
 }
@@ -134,7 +134,7 @@ function change(a: Drawn, b: Drawn) {
   }
 }
 
-/** Déplace sans décrocher, si le navigateur sait le faire : une vidéo YouTube décrochée de la page recommence. */
+/** Moves without detaching, if the browser can do it: a YouTube video detached from the page starts again. */
 const insert = (parent: Element, child: Element, next: Node | null = null) =>
   child.isConnected && "moveBefore" in parent ? parent.moveBefore(child, next) : parent.insertBefore(child, next);
 
@@ -151,33 +151,33 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     if (object.type === "embeddable") {
       const svg = await exportToSvg({ elements: [object as Parameters<typeof exportToSvg>[0]["elements"][0]], files: null, renderEmbeddables: true, skipInliningFonts: true });
       const page = svg.querySelector("iframe");
-      if (!page?.src.startsWith("https://www.youtube.com/embed/")) return; // un autre site n'est jamais ouvert : il reste un lien
+      if (!page?.src.startsWith("https://www.youtube.com/embed/")) return; // another site is never opened: it stays a link
       page.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-popups");
-      // YouTube refuse de lire sans l'adresse du site. Il ne reçoit que son début, sans le nom de la scène.
+      // YouTube refuses to play without the address of the site. It receives only its start, without the name of the scene.
       return Object.assign(page, { title: "YouTube", src: `${page.src}&autoplay=1`, allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin" });
     }
     if (object.type !== "image" || !isFilm(object.fileId)) return;
     const image = files[object.fileId]?.dataURL ?? "", src = `${mediaUrl}/${object.fileId}`;
     if (!object.fileId.endsWith(".gif")) return Object.assign(document.createElement("video"), { poster: image, preload: "auto", playsInline: true, src });
     const gif = new Image();
-    gif.onerror = () => { gif.onerror = null; gif.src = image; }; // fichier absent : la première image reste
+    gif.onerror = () => { gif.onerror = null; gif.src = image; }; // file missing: the first frame stays
     gif.src = src;
     return gif;
   }
 
-  /** Les copies liées d'un objet ont le même film : il continue pendant qu'elles se remplacent. */
+  /** The linked copies of an object have the same film: it continues while they replace each other. */
   function filmOf({ key, object }: Piece) {
     const id = `${key} ${object.type === "image" ? object.fileId : object.link}`;
     if (!films.has(id)) films.set(id, openFilm(object));
     return films.get(id)!;
   }
 
-  /** Met le film dans le cadre de sa pièce, et le lance si l'objet vient d'arriver. */
+  /** Puts the film in the frame of its piece, and starts it if the object has just arrived. */
   function project({ film, node, elements, object }: Drawn, before?: Drawn) {
     if (!film) return;
     const { x, y, width, height, angle, opacity, roundness } = object;
     const [left, top] = getCommonBounds(elements);
-    // shortcut: une vidéo recadrée dans l'éditeur se lit en entier, à corriger si le recadrage sert.
+    // shortcut: a video cropped in the editor plays in full, to fix if the cropping is used.
     Object.assign(film.style, {
       left: `${x - left}px`, top: `${y - top}px`, width: `${width}px`, height: `${height}px`,
       rotate: `${angle}rad`, scale: object.type === "image" ? object.scale.join(" ") : "none", opacity: opacity / 100,
@@ -186,7 +186,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     insert(node, film);
     if (film instanceof HTMLVideoElement && before?.film !== film) {
       film.currentTime = 0;
-      film.play().catch(() => {}); // le navigateur peut refuser le son : la première image reste
+      film.play().catch(() => {}); // the browser may refuse the sound: the first frame stays
     }
   }
 
@@ -201,7 +201,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       Object.assign(node.style, at, { width: `${box.width}px`, height: `${box.height}px` });
       return { node, box, film };
     }
-    // Une copie n'a pas le même tremblé que son original. Ici elle le garde : seul ce qui change vraiment bouge.
+    // A copy does not have the same wobble as its original. Here it keeps it: only what really changes moves.
     const seed = seeds.get(piece.key) ?? object.seed;
     seeds.set(piece.key, seed);
     const strokeStyle = effectOf(object) === "flow" && object.strokeStyle === "solid" ? { strokeStyle: "dashed" } : {};
@@ -209,16 +209,16 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       elements: piece.elements.map((element) => ({ ...element, ...strokeStyle, seed })) as Parameters<typeof exportToSvg>[0]["elements"],
       files,
       exportPadding: 0,
-      skipInliningFonts: true, // la page a déjà les polices
+      skipInliningFonts: true, // the page already has the fonts
       appState: { exportBackground: false, exportWithDarkMode: dark },
     });
-    svg.removeAttribute("filter"); // le thème sombre est appliqué une seule fois, à toute la page (voir .player.dark)
+    svg.removeAttribute("filter"); // the dark theme is applied only once, to the whole page (see .player.dark)
     Object.assign(svg.style, at);
     if (object.type === "arrow") addLoop(svg, object);
     return { node: svg, box };
   }
 
-  /** Chaque pièce est dessinée une seule fois, même si elle reste pendant plusieurs étapes. */
+  /** Each piece is drawn only once, even if it stays for several steps. */
   const drawingOf = (view: View): Promise<Drawn[]> =>
     Promise.all(
       piecesOf(scene, view).map(async (piece) => {
@@ -228,7 +228,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       }),
     );
 
-  /** Met le cadrage au centre de l'écran, aussi grand que possible. */
+  /** Puts the framing at the center of the screen, as big as possible. */
   function fit() {
     if (!framing) return "none";
     const { clientWidth, clientHeight } = stage.parentElement!;
@@ -240,11 +240,11 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     const turn = ++last;
     const { frame } = views[index];
     const pieces = await drawingOf(views[index]);
-    if (turn !== last) return; // une autre étape a été demandée entre-temps
+    if (turn !== last) return; // another step was requested in the meantime
     const before = shown, first = !framing;
     shown = new Map(pieces.map((piece) => [piece.key, piece]));
 
-    // Une animation en cours saute à sa fin, qui est l'état normal de chaque pièce.
+    // An animation in progress jumps to its end, which is the normal state of each piece.
     for (const animation of passing()) animation.cancel();
     const together = [...before.values(), ...pieces].map(({ node }) => node);
     for (const node of [...stage.children]) if (!together.includes(node as Drawn["node"])) node.remove();
@@ -254,12 +254,12 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     framing = framingOf(scene, views[index]);
     Object.assign(stage.style, { width: `${frame.width}px`, height: `${frame.height}px` });
     const to = fit();
-    // L'étape suivante est dessinée d'avance, une fois l'animation finie.
+    // The next step is drawn in advance, once the animation is finished.
     const prepareNext = () => void (turn === last && views[index + 1] && drawingOf(views[index + 1]));
     if (first) return prepareNext();
     stage.animate({ transform: [from, to] }, TIMING);
 
-    // Une pièce qui part garde son calque : juste au-dessus de celle qui la précédait.
+    // A piece that leaves keeps its layer: just above the one that was before it.
     let below: Element | undefined;
     const entering = new Set(pieces);
     for (const old of before.values()) {
@@ -267,9 +267,9 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       if (now?.node === old.node) {
         entering.delete(now);
         below = now.node;
-        continue; // le même objet, d'une étape à l'autre : rien ne bouge
+        continue; // the same object, from one step to the next: nothing moves
       }
-      // Une flèche qui change de forme est redessinée : la déformer fausserait son tracé.
+      // An arrow that changes shape is redrawn: distorting it would distort its path.
       if (now && (now.object.type !== "arrow" || sameForm(old, now))) {
         entering.delete(now);
         change(old, now);

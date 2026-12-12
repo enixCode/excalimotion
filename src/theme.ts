@@ -6,5 +6,5 @@ const onChange = (notify: () => void) => {
   return () => dark.removeEventListener("change", notify);
 };
 
-/** Le thème de l'ordinateur. */
+/** The theme of the computer. */
 export const useTheme = () => useSyncExternalStore(onChange, () => (dark.matches ? "dark" : "light"));

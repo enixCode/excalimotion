@@ -1,71 +1,78 @@
-# excali-motion
+# excalimotion
 
-Dessine dans Excalidraw, ajoute des étapes, clique « Lire » : ton schéma s'anime. Pour un cours, une présentation ou une vidéo.
+> [!WARNING]
+> I do not plan to develop or maintain this project long term, unless there is demand.
+>
+> It was built with AI, under light human supervision, and its only purpose is to be a personal, internal tool.
 
-![Une question part de l'utilisateur, passe par l'agent, le LLM et l'outil, puis la réponse revient](docs/demo.gif)
+**Want it to continue?** Star the project. **Need something?** Feel free to [open an issue](https://github.com/enixCode/excalimotion/issues).
 
-- **L'éditeur Excalidraw complet**, en français, avec une barre d'étapes en bas.
-- **Une animation sans réglage** : tu déplaces un objet à l'étape suivante, et il glisse jusqu'à sa nouvelle place.
-- **Des flèches animées** : elles se dessinent, défilent en pointillés, ou un point les parcourt.
-- **Des vidéos, des GIF et YouTube** dans le dessin, qui démarrent à leur étape.
-- **Un lien de lecture** pour montrer une scène sans permettre de la changer.
-- **Claude Code** peut dessiner et animer à ta place, pendant que tu regardes.
-- **Tes dessins restent sur ton PC** : ni compte, ni service en ligne.
+Draw in Excalidraw, add steps, click "Play": your diagram is animated. For a course, a presentation or a video.
 
-## Installer
+![A question leaves the user, goes through the agent, the LLM and the tool, then the answer comes back](docs/demo.gif)
 
-Il faut [Docker](https://docs.docker.com/get-started/get-docker/) et Git.
+- **The full Excalidraw editor**, with a steps bar at the bottom.
+- **Animation with no setup**: move an object in the next step, and it slides to its new place.
+- **Animated arrows**: they draw themselves, show moving dashes, or carry a moving dot.
+- **Videos, GIFs and YouTube** inside the drawing, which start at their step.
+- **A read-only link** to show a scene that nobody else can change.
+- **Claude Code** can draw and animate for you while you watch.
+- **Your drawings stay on your PC**: no account, no online service.
+
+## Install
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) and Git.
 
 ```
-git clone https://github.com/enixCode/excali-motion.git
-cd excali-motion
+git clone https://github.com/enixCode/excalimotion.git
+cd excalimotion
 docker compose up -d --build
 ```
 
-Ouvre http://localhost:8095. Une scène d'exemple t'attend : clique « Lire ».
+Open http://localhost:8095. An example scene is waiting for you: click "Play".
 
-| Tu veux | Dans le dossier du projet |
+| You want to | In the project folder |
 |---|---|
-| Arrêter l'app | `docker compose down` |
-| La mettre à jour | `git pull`, puis `docker compose up -d --build` |
-| Sauvegarder tes scènes | Copie le dossier `spaces/` |
+| Stop the app | `docker compose down` |
+| Update it | `git pull`, then `docker compose up -d --build` |
+| Back up your scenes | Copy the `spaces/` folder |
 
-## Ta première animation
+## Your first animation
 
-1. Dessine une frame (touche F) et ce qu'elle contient. C'est l'étape 1.
-2. Dans la barre du bas, clique « Ajouter une étape ». Elle garde tout ce qui est affiché.
-3. Déplace, recolore, ajoute ou supprime ce que tu veux. L'étape 1 ne bouge pas.
-4. Clique « Lire ». Les flèches du clavier avancent et reculent, Échap revient au dessin.
+1. Draw a frame (press F) and what it contains. This is step 1.
+2. In the bottom bar, click "Add a step". It keeps everything that is shown.
+3. Move, recolor, add or delete what you want. Step 1 does not change.
+4. Click "Play". The arrow keys go forward and back, and Esc returns to the drawing.
 
-![L'éditeur à l'étape 2. En bas, les étapes. En orange, ce qui change](docs/editor.png)
+![The editor at step 2. The steps are at the bottom. What changes is in orange](docs/editor.png)
 
-L'orange montre ce qui change à l'étape affichée. Il n'apparaît pas à la lecture.
+Orange shows what changes at the step you are viewing. It does not appear during playback.
 
-Formats, zoom, liens entre deux frames, vidéos : tout est dans le [guide](docs/guide.md).
+Sizes, zoom, links between two frames, videos: everything is in the [guide](docs/guide.md).
 
-## Partager
+## Share
 
-Menu, puis « Copier le lien de lecture ». La personne voit la présentation, puis le dessin, sans rien pouvoir changer. « Arrêter le partage » coupe le lien.
+Menu, then "Copy the read-only link". The person sees the presentation, then the drawing, and cannot change anything. "Stop sharing" cuts the link.
 
-## Dessiner avec Claude Code
+## Draw with Claude Code
 
-1. Menu, puis « Connecter Claude Code » : une commande est copiée.
-2. Colle-la dans un terminal, puis relance Claude Code.
-3. Garde la scène ouverte dans un onglet et demande, par exemple : « Dans la scène demo, ajoute une frame qui explique le RAG en 4 étapes. »
+1. Menu, then "Connect Claude Code": a command is copied.
+2. Paste it in a terminal, then restart Claude Code.
+3. Keep the scene open in a tab and ask, for example: "In the demo scene, add a frame that explains RAG in 4 steps."
 
-Ctrl+Z annule ce que Claude a fait.
+Ctrl+Z undoes what Claude did.
 
-## À savoir
+## Good to know
 
-- **L'app répond seulement sur ton PC**, et un lien de lecture aussi. Elle n'est pas prête pour une mise en ligne : il manque HTTPS.
-- **Tes scènes et tes vidéos prennent 10 Go au plus**, une limite que tu peux [changer](docs/guide.md#changer-la-limite-de-place).
-- **Plusieurs personnes sur ce PC** : mets un [mot de passe](docs/guide.md#mettre-un-mot-de-passe).
-- **Ton lien d'accès** (menu, « Copier mon lien d'accès ») : garde-le, car lui seul rend tes scènes dans un autre navigateur.
-- **Une scène reçue de quelqu'un** peut contenir un texte écrit pour tromper Claude. Regarde-la avant de le faire travailler dessus.
+- **The app and its read-only links work only on your PC.** To open them elsewhere, [use your own domain](docs/guide.md#use-your-own-domain).
+- **Your scenes and videos take 10 GB at most**, a limit you can [change](docs/guide.md#change-the-disk-limit).
+- **Several people on this PC**: set a [password](docs/guide.md#set-a-password).
+- **Your access link** (menu, "Copy my access link"): keep it, because it is the only way to get your scenes back in another browser.
+- **A scene received from someone** can contain text written to fool Claude. Look at it before you ask Claude to work on it.
 
-## En savoir plus
+## Learn more
 
-- [Guide](docs/guide.md) : tous les gestes, le mot de passe, le dépannage.
-- [Architecture](docs/architecture.md) : le fonctionnement interne, les choix et les limites.
+- [Guide](docs/guide.md): everything you can do, the password, troubleshooting.
+- [Architecture](docs/architecture.md): how it works inside, the design choices and the limits.
 
-Projet indépendant, construit avec [Excalidraw](https://github.com/excalidraw/excalidraw) et sans lien avec son équipe.
+Independent project, built with [Excalidraw](https://github.com/excalidraw/excalidraw) and not affiliated with its team. [MIT license](LICENSE).

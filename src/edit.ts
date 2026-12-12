@@ -1,12 +1,12 @@
-// Applique à la scène une modification écrite par Claude (format : Edit dans server/mcp.ts) et renvoie les éléments changés.
-// Excalidraw crée les formes et place leur texte. Ce fichier ajoute ce qu'il n'expose pas : mise à jour, flèches liées, ordre des calques.
+// Applies to the scene an edit written by Claude (format: Edit in server/mcp.ts) and returns the changed elements.
+// Excalidraw creates the shapes and places their text. This file adds what it does not expose: update, linked arrows, layer order.
 import { convertToExcalidrawElements, getCommonBounds, ROUNDNESS } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Edit, Item } from "../server/mcp.ts";
 import { findFrame } from "../server/short.ts";
 import { connect, GAP, type Point } from "./arrow.ts";
 
-// Un élément en cours de construction : les types d'Excalidraw sont en lecture seule et différents pour chaque forme.
+// An element under construction: the Excalidraw types are read-only and different for each shape.
 type Draft = Record<string, any> & { id: string; type: string };
 export type Size = { width: number; height: number };
 
@@ -19,7 +19,7 @@ const NEW_MEDIA = { width: 480, height: 270 };
 const convert = (skeletons: object[]) =>
   convertToExcalidrawElements(skeletons as Parameters<typeof convertToExcalidrawElements>[0], { regenerateIds: false }) as unknown as Draft[];
 
-/** `sizes` : la taille de chaque fichier cité dans la modification. */
+/** `sizes`: the size of each file named in the edit. */
 export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: Edit, sizes: ReadonlyMap<string, Size>): ExcalidrawElement[] {
   const before = new Map(scene.map((element) => [element.id, element as Draft]));
   const now = new Map([...before].filter(([, element]) => !element.isDeleted));
@@ -62,7 +62,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
       customData: Object.keys(tags).length ? { ...old?.customData, ...tags } : old?.customData,
     };
     const words = text ?? (type === "text" ? old?.originalText : label?.originalText) ?? "";
-    // Le même texte repasse par Excalidraw après chaque changement : il reste centré et revient à la ligne au bon endroit.
+    // The same text goes through Excalidraw again after each change: it stays centered and wraps at the right place.
     const withLabel = {
       boundElements: old?.boundElements?.filter((bound: Draft) => bound.type !== "text"),
       label: words && {
@@ -77,7 +77,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     if (type === "text") {
       if (!words.trim()) throw new Error(`"${id}" is a text: it cannot be empty. Use remove to delete it.`);
       const unchanged = old && text === undefined && fontSize === undefined;
-      // Excalidraw décale un texte centré ou aligné à droite : la position demandée est remise après.
+      // Excalidraw shifts a centered or right-aligned text: the requested position is put back afterwards.
       put(unchanged ? base : { ...convert([{ ...base, text: words, originalText: words, fontSize: fontSize ?? old?.fontSize, autoResize: true }])[0], x: base.x, y: base.y });
     } else if (SHAPES.includes(type)) {
       convert([{ ...(!old && type === "rectangle" && { roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS } }), ...base, ...withLabel }]).forEach(put);
@@ -86,7 +86,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
       const start = from ?? old?.startBinding?.elementId, end = to ?? old?.endBinding?.elementId;
       const path: Point[] = old && !redrawn ? old.points : [[0, 0], [width ?? old?.points.at(-1)[0] ?? 0, height ?? old?.points.at(-1)[1] ?? 0]];
       const absolute = path.map(([px, py]): Point => [base.x + px, base.y + py]);
-      // shortcut: une flèche coudée garde son tracé quand son élément bouge, à corriger si Claude doit déplacer des éléments reliés ainsi.
+      // shortcut: an elbow arrow keeps its path when its element moves, to fix if Claude must move elements linked this way.
       const points = old?.elbowed && !redrawn ? absolute : connect(absolute, start && get(start), end && get(end));
       const [ax, ay] = points[0];
       const relative = points.map(([px, py]): Point => [px - ax, py - ay]);
@@ -99,7 +99,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
       const full = sizes.get(file!) ?? NEW_MEDIA;
       base.width = width ?? (height ? (height * full.width) / full.height : Math.min(full.width, NEW_MEDIA.width));
       base.height = height ?? (base.width * full.height) / full.width;
-      // Excalidraw ne complète pas un embeddable : il part d'un rectangle sans trait, comme ceux de l'éditeur.
+      // Excalidraw does not complete an embeddable: it starts from a rectangle without a stroke, like those of the editor.
       put(type === "image" ? convert([base])[0] : { ...convert([{ strokeColor: "transparent", ...base, type: "rectangle" }])[0], type });
     }
   }
@@ -107,7 +107,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
   remove.forEach(get);
   for (const id of remove) for (const element of now.values()) if ([element.id, element.frameId, element.containerId].includes(id)) now.delete(element.id);
 
-  // Les frames d'abord et les flèches à la fin : chacune peut citer un élément ajouté dans la même demande.
+  // Frames first and arrows last: each can name an element added in the same request.
   const rank = (item: Item) => ["frame", undefined, "arrow"].indexOf(typeOf(item) === "frame" || typeOf(item) === "arrow" ? typeOf(item) : undefined);
   for (const item of set.toSorted((a, b) => rank(a) - rank(b))) {
     const type = typeOf(item);
@@ -117,7 +117,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     else setElement(item, type);
   }
 
-  // Une flèche déjà là suit les éléments qui ont bougé.
+  // An arrow already there follows the elements that moved.
   const moved = (id?: string) => id !== undefined && now.has(id) && now.get(id) !== before.get(id);
   for (const arrow of now.values()) {
     if (arrow.type !== "arrow" || set.some((item) => item.id === arrow.id)) continue;
@@ -126,7 +126,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     if (moved(links.startBinding?.elementId) || moved(links.endBinding?.elementId)) setElement({ id: arrow.id }, "arrow");
   }
 
-  // Chaque élément cite les flèches qui le touchent et son texte, ni plus ni moins.
+  // Each element names the arrows that touch it and its text, no more and no less.
   const arrows = [...now.values()].filter((element) => element.type === "arrow");
   for (const element of now.values()) {
     const touching = arrows.filter((arrow) => [arrow.startBinding?.elementId, arrow.endBinding?.elementId].includes(element.id)).map((arrow) => arrow.id);
@@ -136,7 +136,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     if (added.length || kept.length !== bound.length) put({ ...element, boundElements: [...kept, ...added] });
   }
 
-  // Un élément nouveau se place juste avant sa frame, ou au-dessus de tout. Excalidraw calcule l'index entre ses voisins.
+  // A new element goes just before its frame, or above everything. Excalidraw computes the index between its neighbors.
   const order = [...before.values()];
   for (const element of now.values()) {
     if (before.has(element.id)) continue;

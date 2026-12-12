@@ -1,4 +1,4 @@
-// Les liens de lecture. Un jeton ouvre une seule scène, sans mot de passe, et ne permet que de la lire. Il ne donne pas la clé de l'espace.
+// The read-only links. A token opens one scene only, without a password, and allows only reading it. It does not give the space key.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ function write(root: string, shares: Shares) {
 }
 const isOf = (space: string, scene: string) => ([, share]: [string, Share]) => share.space === space && share.scene === scene;
 
-/** Le jeton de la scène, le même tant que le partage dure. */
+/** The token of the scene, the same while the share lasts. */
 export function openShare(root: string, space: string, scene: string) {
   const shares = read(root);
   const known = Object.entries(shares).find(isOf(space, scene))?.[0];
@@ -24,7 +24,7 @@ export function openShare(root: string, space: string, scene: string) {
   return token;
 }
 
-/** Le lien ne marche plus. Un nouveau partage donnera un autre lien. */
+/** The link stops working. A new share gives another link. */
 export function closeShare(root: string, space: string, scene: string) {
   const ofScene = isOf(space, scene);
   write(root, Object.fromEntries(Object.entries(read(root)).filter((entry) => !ofScene(entry))));

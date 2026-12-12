@@ -1,15 +1,15 @@
-// Les formats d'une frame. Changer de format garde le plus grand côté : revenir au premier format rend la première taille.
+// The formats of a frame. Changing format keeps the longest side: going back to the first format gives back the first size.
 type Size = { width: number; height: number };
 
 export const FORMATS = [
-  { name: "16:9", use: "ordinateur", ratio: 16 / 9 },
-  { name: "9:16", use: "téléphone", ratio: 9 / 16 },
-  { name: "1:1", use: "carré", ratio: 1 },
-  { name: "4:3", use: "projecteur", ratio: 4 / 3 },
+  { name: "16:9", use: "computer", ratio: 16 / 9 },
+  { name: "9:16", use: "phone", ratio: 9 / 16 },
+  { name: "1:1", use: "square", ratio: 1 },
+  { name: "4:3", use: "projector", ratio: 4 / 3 },
 ] as const;
 export type Format = (typeof FORMATS)[number];
 
-/** Le format d'une taille, à 1 % près : une frame tracée à la main tombe rarement juste. */
+/** The format of a size, within 1%: a frame drawn by hand is rarely exact. */
 export const formatOf = ({ width, height }: Size) => FORMATS.find(({ ratio }) => Math.abs(width / height / ratio - 1) < 0.01);
 
 export function sizeIn({ ratio }: Format, { width, height }: Size): Size {

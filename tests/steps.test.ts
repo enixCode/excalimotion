@@ -15,7 +15,7 @@ const text = (id: string, containerId: string, frameId: string | null, words: st
 const arrow = (id: string, frameId: string | null, from: string, to: string, more: Loose = {}) =>
   element(id, frameId, { type: "arrow", x: 100, y: 30, width: 200, height: 0, points: [[0, 0], [200, 0]], startBinding: { elementId: from, focus: 0, gap: 1 }, endBinding: { elementId: to, focus: 0, gap: 1 }, ...more });
 
-/** Une scène et un éditeur qui n'affiche que l'étape choisie, comme dans l'app. */
+/** A scene and an editor that shows only the chosen step, as in the app. */
 function open(...elements: Element[]) {
   const scene: Scene = new Map(elements.map((e) => [e.id, e]));
   const chosen: Record<string, number> = {};
@@ -32,7 +32,7 @@ function open(...elements: Element[]) {
     at,
     get: (id: string) => scene.get(id) as Loose,
     visible: () => visibleIn(scene, stepIn),
-    /** L'utilisateur change des éléments affichés, ou en ajoute. `null` : supprimé. */
+    /** The user changes the shown elements, or adds some. `null`: deleted. */
     edit(changes: Record<string, Loose | null>, behind?: Map<string, string>) {
       const editor = new Map(visibleIn(scene, stepIn).map((e) => [e.id, e]));
       for (const [id, change] of Object.entries(changes)) editor.set(id, { ...editor.get(id), ...(change ?? { isDeleted: true }), id } as Element);
@@ -43,26 +43,26 @@ function open(...elements: Element[]) {
   };
 }
 
-test("un changement vaut à partir de l'étape affichée, celles d'avant ne bougent pas", () => {
+test("a change applies from the shown step, the earlier ones do not move", () => {
   const app = open(element("a", "F"), text("ta", "a", "F", "Agent"), frame("F", { customData: { steps: 3 } }));
   app.chosen.F = 2;
   app.edit({ a: { x: 200 }, ta: { x: 230 } });
   const key = keyOf(app.get("a") as Element);
   assert.deepEqual([1, 2, 3].map((step) => app.at("F", step)), [`${key}:0,0:Agent`, `${key}:200,0:Agent`, `${key}:200,0:Agent`]);
-  assert.equal(stepOf(app.get("a") as Element), 2, "l'objet de l'éditeur garde son identifiant");
+  assert.equal(stepOf(app.get("a") as Element), 2, "the object of the editor keeps its id");
 
   app.edit({ a: { x: 0 }, ta: { x: 30 } });
-  assert.equal(present(app.scene).length, 3, "revenu à sa place, il n'y a plus de changement");
-  assert.equal(app.count(), 3, "et l'étape reste");
+  assert.equal(present(app.scene).length, 3, "back in its place, there is no change any more");
+  assert.equal(app.count(), 3, "and the step stays");
 
   app.edit({ a: null, ta: null });
   assert.deepEqual([1, 2, 3].map((step) => app.at("F", step)), [`${key}:0,0:Agent`, "", ""]);
   app.chosen.F = 3;
   app.edit({ b: element("b", "F", { x: 50 }) });
-  assert.deepEqual([2, 3].map((step) => app.at("F", step)), ["", "b:50,0"], "un nouvel objet arrive à l'étape affichée");
+  assert.deepEqual([2, 3].map((step) => app.at("F", step)), ["", "b:50,0"], "a new object arrives at the shown step");
 });
 
-test("corriger une étape corrige aussi les suivantes, sauf ce qu'elles changent", () => {
+test("fixing a step also fixes the next ones, except what they change", () => {
   const app = open(element("a", "F"), text("ta", "a", "F", "Agnet"), frame("F", { customData: { steps: 3 } }));
   app.chosen.F = 3;
   app.edit({ a: { x: 300 }, ta: { x: 330 } });
@@ -70,11 +70,11 @@ test("corriger une étape corrige aussi les suivantes, sauf ce qu'elles changent
   const [box, label] = [app.visible().find(({ type }) => type === "rectangle")!, app.visible().find(({ type }) => type === "text")!];
   app.edit({ [label.id]: { text: "Agent", originalText: "Agent", y: 60 }, [box.id]: { strokeColor: "red", y: 40 } });
   const key = keyOf(box);
-  assert.deepEqual([1, 2, 3].map((step) => app.at("F", step)), [`${key}:0,40:Agent:red`, `${key}:0,40:Agent:red`, `${key}:300,0:Agent:red`], "x et y vont ensemble");
-  assert.deepEqual([app.get("ta").x, app.get("ta").y], [330, 20], "le texte reste dans sa boîte");
+  assert.deepEqual([1, 2, 3].map((step) => app.at("F", step)), [`${key}:0,40:Agent:red`, `${key}:0,40:Agent:red`, `${key}:300,0:Agent:red`], "x and y go together");
+  assert.deepEqual([app.get("ta").x, app.get("ta").y], [330, 20], "the text stays in its box");
 });
 
-test("une flèche d'une étape cachée suit sa boîte", () => {
+test("an arrow of a hidden step follows its box", () => {
   const app = open(element("a", "F"), element("b", "F", { x: 300 }), arrow("go", "F", "a", "b", { customData: { step: 3 } }), frame("F"));
   app.chosen.F = 1;
   app.edit({ b: { x: 300, y: 200 } });
@@ -83,13 +83,13 @@ test("une flèche d'une étape cachée suit sa boîte", () => {
 
   app.chosen.F = 2;
   app.edit({ a: { y: 100 } });
-  assert.deepEqual([app.get("go").y, app.get("go").points], [130, [[0, 0], [200, 100]]], "elle part de la place de l'étape 2");
+  assert.deepEqual([app.get("go").y, app.get("go").points], [130, [[0, 0], [200, 100]]], "it leaves from the place of step 2");
   const first = present(app.scene).find((e) => keyOf(e) === keyOf(app.get("a") as Element) && stepOf(e) === 1)!;
   revert(app.scene, app.scene.get("a")!);
   assert.deepEqual([app.get("go").y, app.get("go").startBinding.elementId], [30, first.id]);
 });
 
-test("à chaque étape, une flèche cite la version affichée de l'objet", () => {
+test("at each step, an arrow quotes the shown version of the object", () => {
   const app = open(element("a", "F"), element("b", "F", { x: 300 }), arrow("go", "F", "a", "b"), frame("F", { customData: { steps: 2 } }));
   app.edit({ b: { x: 400 }, go: { width: 300, points: [[0, 0], [300, 0]] } });
   for (const step of [1, 2]) {
@@ -102,7 +102,7 @@ test("à chaque étape, une flèche cite la version affichée de l'objet", () =>
   }
 });
 
-test("déplacer, vider et supprimer une frame touche aussi ses étapes cachées", () => {
+test("moving, emptying and deleting a frame also touches its hidden steps", () => {
   const start = () => open(element("a", "F"), element("b", "F", { customData: { step: 2 }, x: 10 }), element("out", null), frame("F"));
   const moved = start();
   moved.chosen.F = 1;
@@ -111,17 +111,17 @@ test("déplacer, vider et supprimer une frame touche aussi ses étapes cachées"
   const deleted = start();
   deleted.chosen.F = 1;
   deleted.edit({ F: null, a: { frameId: null } });
-  assert.deepEqual(present(deleted.scene).map(({ id }) => id), ["a", "out"], "ce que l'éditeur garde hors de la frame reste");
+  assert.deepEqual(present(deleted.scene).map(({ id }) => id), ["a", "out"], "what the editor keeps outside the frame stays");
 });
 
-test("sortir un objet de sa frame le retire à partir de l'étape affichée", () => {
+test("moving an object out of its frame removes it from the shown step", () => {
   const app = open(element("a", "F", { customData: { key: "k" } }), element("twin", "G", { customData: { key: "k" } }), frame("F", { customData: { steps: 2 } }), frame("G", { x: 1000 }));
   app.edit({ a: { frameId: "G", x: 1200 } });
   assert.deepEqual([app.at("F", 1), app.at("F", 2)], ["k:0,0", ""]);
-  assert.equal(keyOf(app.get("a") as Element), undefined, "la frame a déjà cet objet : celui-ci est un autre");
+  assert.equal(keyOf(app.get("a") as Element), undefined, "the frame already has this object: this one is another");
 });
 
-test("mettre un texte dans une boîte, puis l'en sortir", () => {
+test("put a text in a box, then take it out", () => {
   const app = open(element("a", "F"), element("t", "F", { type: "text", text: "Oui", originalText: "Oui", x: 300, containerId: null }), frame("F", { customData: { steps: 2 } }));
   app.edit({ t: { containerId: "a", x: 30 } });
   assert.deepEqual(objectsAt(present(app.scene), "F", 1).map((e) => `${e.type} ${e.x}`).sort(), ["rectangle 0", "text 300"]);
@@ -131,44 +131,44 @@ test("mettre un texte dans une boîte, puis l'en sortir", () => {
   assert.equal(present(app.scene).filter(({ type }) => type === "text").length, 2);
 });
 
-test("ajouter et supprimer une étape", () => {
+test("add and delete a step", () => {
   const app = open(element("a", "F", { customData: { key: "k" } }), element("a2", "F", { x: 9, customData: { key: "k", step: 2 } }), element("bye", "F", { customData: { until: 2 } }), element("z", "F", { customData: { step: 4 } }), frame("F"));
   const states = () => Array.from({ length: app.count() }, (_, i) => app.at("F", i + 1));
   const before = states();
   assert.deepEqual(before, ["bye:0,0 k:0,0", "bye:0,0 k:9,0", "k:9,0", "k:9,0 z:0,0"]);
   for (const step of [1, 2, 3, 4]) {
     insertStep(app.scene, app.frame(), step);
-    assert.deepEqual(states(), before.toSpliced(step, 0, before[step - 1]), `étape ajoutée après ${step}`);
+    assert.deepEqual(states(), before.toSpliced(step, 0, before[step - 1]), `step added after ${step}`);
     deleteStep(app.scene, app.frame(), step + 1);
-    assert.deepEqual(states(), before, `puis supprimée`);
+    assert.deepEqual(states(), before, `then deleted`);
   }
   for (const step of [1, 2, 3, 4]) {
     const copy = open(...present(app.scene));
     deleteStep(copy.scene, copy.frame(), step);
-    assert.deepEqual(Array.from({ length: copy.count() }, (_, i) => copy.at("F", i + 1)), before.toSpliced(step - 1, 1), `sans l'étape ${step}`);
+    assert.deepEqual(Array.from({ length: copy.count() }, (_, i) => copy.at("F", i + 1)), before.toSpliced(step - 1, 1), `without step ${step}`);
   }
 });
 
-test("une étape supprimée n'efface pas le départ d'un objet", () => {
+test("a deleted step does not erase the start of an object", () => {
   const app = open(element("a", "F", { customData: { key: "k" } }), element("a2", "F", { x: 9, customData: { key: "k", step: 2, until: 2 } }), element("b", "F", { customData: { step: 3 } }), frame("F"));
   deleteStep(app.scene, app.frame(), 2);
   assert.deepEqual([app.at("F", 1), app.at("F", 2)], ["k:0,0", "b:0,0"]);
 });
 
-test("changer l'étape d'arrivée, lier et délier un objet qui a plusieurs versions", () => {
+test("change the arrival step, link and unlink an object that has several versions", () => {
   const app = open(element("a", "F", { customData: { key: "k" } }), element("a2", "F", { x: 9, customData: { key: "k", step: 2 } }), element("b", "G"), element("old", "G", { x: 5, customData: { key: "k" } }), frame("F"), frame("G"));
   link(app.scene, [app.scene.get("a2")!, app.scene.get("b")!]);
   assert.deepEqual([app.at("F", 1), app.at("F", 2), app.at("G", 1)], ["k:0,0", "k:9,0", "k:0,0 old:5,0"]);
   unlink(app.scene, [app.scene.get("a2")!]);
   const key = keyOf(app.get("a") as Element);
-  assert.ok(key && key !== "k" && key === keyOf(app.get("a2") as Element), "ses versions restent liées entre elles");
+  assert.ok(key && key !== "k" && key === keyOf(app.get("a2") as Element), "its versions stay linked to each other");
   arriveAt(app.scene, [app.scene.get("a2")!], 2);
   assert.deepEqual([app.at("F", 1), app.at("F", 2)], ["", `${key}:9,0`]);
   arriveAt(app.scene, [app.scene.get("a2")!], 1);
   assert.deepEqual([app.at("F", 1), app.count()], [`${key}:9,0`, 2]);
 });
 
-test("ce qui change entre deux étapes", () => {
+test("what changes between two steps", () => {
   const scene = [
     element("a", "F", { customData: { key: "k" } }), element("a2", "F", { x: 9, customData: { key: "k", step: 2 } }), element("a3", "F", { x: 9, strokeColor: "red", customData: { key: "k", step: 3 } }),
     element("bye", "F", { customData: { until: 1 } }), element("new", "F", { customData: { step: 2 } }),
@@ -177,8 +177,8 @@ test("ce qui change entre deux étapes", () => {
   assert.deepEqual([kinds(1), kinds(2), kinds(3)], [[], ["bye leaves", "a2 moves", "new arrives"], ["a3 changes"]]);
 });
 
-test("dupliquer une frame copie l'étape affichée, dupliquer un objet en donne un autre", () => {
-  // Excalidraw donne à la copie le rang de l'original. Avec Alt+glisser, elle est aussi à sa place, et c'est l'original qui bouge.
+test("duplicating a frame copies the shown step, duplicating an object gives another one", () => {
+  // Excalidraw gives the copy the rank of the original. With Alt+drag, it is also in its place, and the original is the one that moves.
   for (const alt of [false, true]) {
     const app = open(element("a", "F", { customData: { key: "k" } }), element("a2", "F", { x: 9, customData: { key: "k", step: 2 } }), element("z", "F", { customData: { step: 3 } }), element("u", "F", { x: 300, customData: { key: "u" } }), text("ut", "u", "F", "U"), frame("F"));
     app.chosen.F = 2;
@@ -193,21 +193,21 @@ test("dupliquer une frame copie l'étape affichée, dupliquer un objet en donne 
       edits[e.id] = { ...e, frameId: e.type === "frame" ? null : isNew ? added : kept, x: e.x + (isNew ? 700 : 0), customData: { ...e.customData, ...changes.get(e.id) } };
     }
     app.edit(edits, behind);
-    assert.deepEqual([1, 2, 3].map((step) => app.at(kept, step)), ["k:0,0 u:300,0:U", "k:9,0 u:300,0:U", "k:9,0 u:300,0:U z:0,0"], "l'ancienne garde ses étapes");
-    assert.deepEqual([app.count(added), app.at(added, 1)], [1, "k:9,0 u:300,0:U"], "la nouvelle commence où l'autre était");
-    assert.equal(present(app.scene).filter((e) => keyOf(e) === "u").length, 2, "une boîte qui n'a pas changé n'a pas de seconde version");
+    assert.deepEqual([1, 2, 3].map((step) => app.at(kept, step)), ["k:0,0 u:300,0:U", "k:9,0 u:300,0:U", "k:9,0 u:300,0:U z:0,0"], "the old one keeps its steps");
+    assert.deepEqual([app.count(added), app.at(added, 1)], [1, "k:9,0 u:300,0:U"], "the new one starts where the other was");
+    assert.equal(present(app.scene).filter((e) => keyOf(e) === "u").length, 2, "a box that did not change has no second version");
   }
   const app = open(element("a", "F", { customData: { key: "k", step: 2 } }), frame("F"));
   const { changes } = linkCopies([...app.visible(), element("b", "F", { index: app.get("a").index, x: 10, customData: { key: "k", step: 2 } })], app.visible());
   assert.deepEqual([...changes], [["b", { step: undefined, until: undefined, steps: undefined, key: undefined }]]);
 });
 
-test("changer le format d'une frame garde son plus grand côté et ne bouge pas son contenu", () => {
+test("changing the format of a frame keeps its longest side and does not move its content", () => {
   const start = { width: 800, height: 450 };
   assert.deepEqual(FORMATS.map((format) => Object.values(sizeIn(format, start)).join("x")), ["800x450", "450x800", "800x800", "800x600"]);
   for (const format of FORMATS) {
     assert.equal(formatOf(sizeIn(format, { width: 333, height: 777 })), format);
-    assert.deepEqual(sizeIn(FORMATS[0], sizeIn(format, start)), start, "revenir rend la première taille");
+    assert.deepEqual(sizeIn(FORMATS[0], sizeIn(format, start)), start, "going back gives the first size");
   }
   assert.deepEqual([formatOf({ width: 803, height: 450 })?.name, formatOf({ width: 700, height: 450 })], ["16:9", undefined]);
   const app = open(element("a", "F", { x: 500 }), element("b", "F", { x: 500, customData: { step: 2 } }), frame("F"));
@@ -215,7 +215,7 @@ test("changer le format d'une frame garde son plus grand côté et ne bouge pas 
   assert.deepEqual([app.frame().width, app.at("F", 2)], [360, "a:500,0 b:500,0"]);
 });
 
-test("au hasard : l'éditeur montre l'étape affichée, et celles d'avant ne bougent jamais", () => {
+test("at random: the editor shows the shown step, and the earlier ones never move", () => {
   let seed = 7;
   const random = (max: number) => (seed = (seed * 48271) % 2147483647) % max;
   for (let round = 0; round < 150; round++) {
@@ -232,7 +232,7 @@ test("au hasard : l'éditeur montre l'étape affichée, et celles d'avant ne bou
       const changes: Record<string, Loose | null> = {};
       const action = object ? random(5) : 4;
       const label = object && labelOf(shown, object);
-      done.push(`étape ${step}, ${["déplace", "couleur", "texte", "supprime", "ajoute"][action]} ${object?.id ?? ""}`);
+      done.push(`step ${step}, ${["move", "color", "text", "delete", "add"][action]} ${object?.id ?? ""}`);
       if (action === 0) {
         changes[object.id] = { x: random(5) * 100, y: random(3) * 100 };
         if (label) changes[label.id] = { x: changes[object.id]!.x + 30, y: changes[object.id]!.y + 20 };
@@ -254,8 +254,8 @@ test("au hasard : l'éditeur montre l'étape affichée, et celles d'avant ne bou
 
       const all = present(app.scene);
       for (const e of all as Loose[]) {
-        if (e.containerId) assert.ok(all.some(({ id }) => id === e.containerId), `texte sans boîte : ${story}`);
-        for (const side of [e.startBinding, e.endBinding]) if (side) assert.ok(all.some(({ id }) => id === side.elementId), `flèche sans objet : ${story}`);
+        if (e.containerId) assert.ok(all.some(({ id }) => id === e.containerId), `text without box : ${story}`);
+        for (const side of [e.startBinding, e.endBinding]) if (side) assert.ok(all.some(({ id }) => id === side.elementId), `arrow without object : ${story}`);
         if (isObject(e as Element)) assert.ok(untilOf(e as Element) >= stepOf(e as Element), story);
       }
     }

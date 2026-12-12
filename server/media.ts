@@ -1,6 +1,6 @@
-// Les fichiers envoyés dans un espace, dans son dossier media/. Une scène n'en garde que le nom et la première image.
-// Le serveur ne les ouvre jamais et ne télécharge rien : seul le navigateur les lit.
-// shortcut: un fichier retiré d'une scène reste sur le disque jusqu'à la suppression de la scène, car Ctrl+Z peut le remettre. À nettoyer si la place manque souvent.
+// The files uploaded to a space, in its media/ folder. A scene keeps only their name and first image.
+// The server never opens them and downloads nothing: only the browser reads them.
+// shortcut: a file removed from a scene stays on the disk until the scene is deleted, because Ctrl+Z can put it back. Clean it up if space often runs out.
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { FILES } from "./names.ts";
 import { takeRoom } from "./room.ts";
 
-/** Écrit le fichier au fur et à mesure, sans le garder en mémoire, et renvoie son nom. Le même fichier a toujours le même nom. */
+/** Writes the file as it arrives, without keeping it in memory, and returns its name. The same file always has the same name. */
 export async function saveMedia(folder: string, type: string, body: AsyncIterable<Uint8Array>) {
   const media = join(folder, "media");
   mkdirSync(media, { recursive: true });
@@ -22,7 +22,7 @@ export async function saveMedia(folder: string, type: string, body: AsyncIterabl
     }
   }
   try {
-    // writeFile crée le fichier avant de lire l'envoi : un envoi coupé aussitôt est donc bien effacé.
+    // writeFile creates the file before it reads the upload: an upload cut at once is therefore deleted.
     await writeFile(temporary, hashed());
     const name = `${hash.digest("hex").slice(0, 16)}.${FILES.get(type)}`;
     renameSync(temporary, join(media, name));
@@ -35,7 +35,7 @@ export async function saveMedia(folder: string, type: string, body: AsyncIterabl
 
 const uploads = new Map<string, string>();
 
-/** Une adresse d'envoi pour Claude, valable dix minutes. Elle ne donne pas la clé de l'espace et ne permet de rien lire. */
+/** An upload address for Claude, valid for ten minutes. It does not give the space key and does not allow reading anything. */
 export function openUpload(folder: string) {
   const id = randomUUID();
   uploads.set(id, folder);

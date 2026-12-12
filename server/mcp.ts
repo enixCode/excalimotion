@@ -1,4 +1,4 @@
-// Les outils de Claude Code. Lire se fait ici, modifier et dessiner se font dans un onglet ouvert (voir jobs.ts).
+// The tools of Claude Code. Reading happens here, editing and drawing happen in an open tab (see jobs.ts).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { misplaced } from "./check.ts";
@@ -45,7 +45,7 @@ const reply = (text: string) => ({ content: [{ type: "text" as const, text }] })
 
 function toolsFor(folder: string, origin: string) {
   const server = new McpServer(
-    { name: "excali-motion", version: "0.1.0" },
+    { name: "excalimotion", version: "0.1.0" },
     { instructions: `Excalidraw scenes of the user. A scene holds frames, played in order as an animation. To add, move or animate a few elements, use steps in the same frame. Add a frame only when the whole view changes. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing.` },
   );
   const tabsOf = (name: string) => {
@@ -118,8 +118,13 @@ function toolsFor(folder: string, origin: string) {
   return server;
 }
 
-const handler = createMcpHandler(({ authInfo, requestInfo }) => toolsFor(authInfo!.extra!.folder as string, new URL(requestInfo!.url).origin));
+const handler = createMcpHandler(({ authInfo, requestInfo }) => {
+  const { url, headers } = requestInfo!;
+  // Behind an HTTPS proxy, the request arrives here in plain HTTP.
+  const origin = `${headers.get("x-forwarded-proto") === "https" ? "https:" : "http:"}//${new URL(url).host}`;
+  return toolsFor(authInfo!.extra!.folder as string, origin);
+});
 
-/** Répond à Claude Code pour un espace dont la clé est déjà vérifiée. */
+/** Answers Claude Code for a space whose key is already checked. */
 export const serveMcp = (request: Request, key: string, folder: string) =>
   handler.fetch(request, { authInfo: { token: key, clientId: "claude-code", scopes: [], extra: { folder } } });

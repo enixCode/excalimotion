@@ -1,17 +1,17 @@
-// Le modèle des étapes, sans navigateur. Une `Scene` contient tous les éléments, de toutes les étapes. Ces fonctions la modifient.
-// Un changement vaut à partir de l'étape où il est fait, jusqu'au prochain changement de la même chose. Les étapes d'avant ne bougent pas.
+// The model of the steps, without a browser. A `Scene` contains all the elements, of all the steps. These functions change it.
+// A change holds from the step where it is made, until the next change of the same thing. The earlier steps do not move.
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Effect } from "../server/short.ts";
 import { countSteps, isObject, keyOf, labelOf, newKey, objectsAt, stepOf, type Tags, untilOf, versionsOf } from "./links.ts";
 
 type Element = ExcalidrawElement;
 export type Scene = Map<string, Element>;
-/** L'étape affichée dans une frame. */
+/** The step shown in a frame. */
 export type StepIn = (scene: readonly Element[], frame: Element) => number;
 const SIDES = ["startBinding", "endBinding"] as const;
 
 export const present = (scene: Scene) => [...scene.values()].filter((element) => !element.isDeleted);
-/** L'ordre des calques, le même que celui du serveur. */
+/** The layer order, the same as the server's. */
 export const byIndex = (a: Element, b: Element) => (a.index === b.index ? (a.id < b.id ? -1 : 1) : (a.index ?? "") < (b.index ?? "") ? -1 : 1);
 const isFrame = ({ type }: Element) => type === "frame";
 
@@ -22,7 +22,7 @@ function tag(scene: Scene, element: Element, tags: Tags) {
   patch(scene, element, { customData: all.length ? Object.fromEntries(all) : undefined });
 }
 
-/** Les éléments, où chacun cite les flèches qui le touchent et son texte, ni plus ni moins. Excalidraw en a besoin. */
+/** The elements, where each one names the arrows that touch it and its text, no more and no less. Excalidraw needs it. */
 function bind(elements: readonly Element[]) {
   const bound = new Map<string, { id: string; type: "arrow" | "text" }[]>();
   const add = (to: string | null | undefined, id: string, type: "arrow" | "text") => to && bound.set(to, [...(bound.get(to) ?? []), { id, type }]);
@@ -36,7 +36,7 @@ function bind(elements: readonly Element[]) {
   });
 }
 
-/** Ce qu'on voit, dans l'ordre des calques. Une flèche y cite la version affichée de l'objet où elle est accrochée. */
+/** What you see, in layer order. An arrow there names the shown version of the object it is attached to. */
 export function visibleIn(scene: Scene, stepIn: StepIn): Element[] {
   const all = present(scene);
   const frames = all.filter(isFrame);
@@ -56,19 +56,19 @@ export function visibleIn(scene: Scene, stepIn: StepIn): Element[] {
   return bind(visible.map((element) => (element.type === "arrow" ? { ...element, startBinding: resolve(element.startBinding), endBinding: resolve(element.endBinding) } : element))).sort(byIndex);
 }
 
-// Y toucher ne crée pas de changement à l'étape affichée : cela ne se voit pas, ou vaut pour l'objet à toutes ses étapes (everywhere).
+// Touching them does not create a change at the shown step: it cannot be seen, or it holds for the object at all its steps (everywhere).
 const UNSEEN = new Set(["id", "version", "versionNonce", "updated", "isDeleted", "boundElements", "customData", "containerId", "frameId", "index", "groupIds", "locked", "status", "lastCommittedPoint", "seed"]);
 const everywhere = (element: Element) => ({ index: element.index, groupIds: element.groupIds, locked: element.locked, ...("status" in element && { status: element.status }) });
 const seen = (element: Element) => Object.entries(element).filter(([name, value]) => !UNSEEN.has(name) && value !== undefined).sort(([a], [b]) => (a < b ? -1 : 1));
 
-/** Ce qu'on voit d'un objet et de son texte, pour comparer deux versions. Excalidraw laisse des écarts d'un milliardième de pixel. */
+/** What you see of an object and its text, to compare two versions. Excalidraw leaves gaps of a billionth of a pixel. */
 const looks = (scene: Scene, object: Element, label = labelOf(present(scene), object)) =>
   JSON.stringify([seen(object), label && seen(label)], (name, value) => {
     if (name === "elementId") return (scene.has(value) && keyOf(scene.get(value)!)) || value;
     return typeof value === "number" ? Math.round(value * 100) / 100 : value;
   });
 
-/** Garde l'état d'avant sous un autre identifiant. L'objet garde le sien, donc l'éditeur ne perd ni sa sélection ni ses flèches. */
+/** Keeps the earlier state under another id. The object keeps its own, so the editor loses neither its selection nor its arrows. */
 function keepBefore(scene: Scene, object: Element, step: number) {
   const label = labelOf(present(scene), object);
   const id = newKey() + newKey();
@@ -81,7 +81,7 @@ function keepBefore(scene: Scene, object: Element, step: number) {
   }
 }
 
-/** Deux versions de suite identiques n'en font qu'une. */
+/** Two identical versions in a row make only one. */
 function merge(scene: Scene, id: string) {
   const object = scene.get(id)!;
   const versions = versionsOf(present(scene), object);
@@ -93,7 +93,7 @@ function merge(scene: Scene, id: string) {
   tag(scene, object, { step: stepOf(previous) });
 }
 
-/** Une étape ne disparaît que si on la supprime, même quand plus rien n'y change. */
+/** A step disappears only if you delete it, even when nothing changes in it any more. */
 function holdSteps(scene: Scene, before: Scene, except: string[] = []) {
   for (const old of present(before).filter((element) => isFrame(element) && !except.includes(element.id))) {
     const frame = scene.get(old.id)!;
@@ -102,7 +102,7 @@ function holdSteps(scene: Scene, before: Scene, except: string[] = []) {
   }
 }
 
-/** Retire un objet à partir d'une étape. */
+/** Removes an object from a step on. */
 function leave(scene: Scene, object: Element, step: number) {
   const versions = versionsOf(present(scene), object);
   const last = versions.findLast((version) => stepOf(version) < step);
@@ -114,10 +114,10 @@ const centre = (element: Element) => {
   const [ax, ay, bx, by] = element.type === "arrow" ? [...element.points[0], ...element.points.at(-1)!] : [0, 0, element.width, element.height];
   return { x: element.x + (ax + bx) / 2, y: element.y + (ay + by) / 2 };
 };
-/** La place d'un texte quand sa boîte `from` devient `to`. */
+/** The place of a text when its box `from` becomes `to`. */
 const placed = (label: Element, from: Element, to: Element) => ({ x: label.x + centre(to).x - centre(from).x, y: label.y + centre(to).y - centre(from).y });
 
-/** Une version suivante garde ce qu'elle change et reprend le reste. Répond vrai si elle reprend la place de l'objet. */
+/** A later version keeps what it changes and takes over the rest. Answers true if it takes over the place of the object. */
 function inherit(scene: Scene, later: Element, [from, oldLabel]: [Element, Element?], [to, label]: [Element, Element?]) {
   const valueOf = (element: Element, name: string) => (element as unknown as Record<string, unknown>)[name];
   const places = "points" in to ? [["x", "y", "width", "height", "points", "pressures", ...SIDES]] : [["x", "y"], ["width", "height"]];
@@ -127,7 +127,7 @@ function inherit(scene: Scene, later: Element, [from, oldLabel]: [Element, Eleme
 
   const own = labelOf(present(scene), later);
   const now = scene.get(later.id)!;
-  // shortcut: dans une boîte d'une autre largeur, le texte n'est pas recoupé, Excalidraw le fait quand on la touche.
+  // shortcut: in a box of another width, the text is not re-wrapped, Excalidraw does it when you touch the box.
   const words = (text?: Element) => text && JSON.stringify(seen(text).filter(([name]) => !["x", "y", "width", "height", "text"].includes(name)));
   if (words(own) !== words(oldLabel)) own && patch(scene, own, placed(own, later, now));
   else if (label) {
@@ -138,11 +138,11 @@ function inherit(scene: Scene, later: Element, [from, oldLabel]: [Element, Eleme
 }
 
 /**
- * Remet d'accord ce qui dépend d'un objet changé, aussi aux étapes cachées : Excalidraw ne déplace que les flèches qu'il affiche.
- * `settled` : les flèches déjà à leur place.
+ * Brings back into agreement what depends on a changed object, also at the hidden steps: Excalidraw moves only the arrows it shows.
+ * `settled`: the arrows already in place.
  */
 function finish(scene: Scene, before: Scene, settled: ReadonlySet<string> = new Set()) {
-  /** L'objet où une flèche est accrochée, quand elle arrive. */
+  /** The object an arrow is attached to, when it arrives. */
   const targetOf = (from: Scene, all: Element[], arrow: Element, id = "") => {
     const target = from.get(id);
     if (target && keyOf(target) && arrow.frameId && target.frameId === arrow.frameId) return objectsAt(all, arrow.frameId, stepOf(arrow)).find((object) => keyOf(object) === keyOf(target));
@@ -160,7 +160,7 @@ function finish(scene: Scene, before: Scene, settled: ReadonlySet<string> = new 
       if (arrow[side] && (!bound || bound.isDeleted)) patch(scene, arrow, { [side]: targets[i] ? { ...arrow[side], elementId: targets[i].id } : null });
     });
 
-    // shortcut: une flèche coudée cachée garde son tracé, à corriger si des cours s'en servent avec des étapes.
+    // shortcut: a hidden elbow arrow keeps its path, to fix if courses use it with steps.
     if (old?.type !== "arrow" || old.isDeleted || (arrow as { elbowed?: boolean }).elbowed || settled.has(id)) continue;
     const [origin, oldOrigin] = [originIn(scene, arrow), originIn(before, old)];
     const gaps = SIDES.map((side, i) => {
@@ -188,9 +188,9 @@ function finish(scene: Scene, before: Scene, settled: ReadonlySet<string> = new 
   for (const element of bind(present(scene))) scene.set(element.id, element);
 }
 
-// ---------- les actions de la timeline et du panneau ----------
+// ---------- the actions of the timeline and the panel ----------
 
-/** L'objet redevient ce qu'il était à l'étape d'avant. */
+/** The object becomes again what it was at the step before. */
 export function revert(scene: Scene, object: Element) {
   const before = new Map(scene);
   const versions = versionsOf(present(scene), object);
@@ -201,7 +201,7 @@ export function revert(scene: Scene, object: Element) {
 }
 export const canRevert = (scene: readonly Element[], object: Element) => versionsOf(scene, object)[0]?.id !== object.id;
 
-/** Change l'étape où un objet arrive. Ses changements d'avant cette étape n'ont plus lieu. */
+/** Changes the step where an object arrives. Its changes before this step no longer happen. */
 export function arriveAt(scene: Scene, objects: readonly Element[], step: number) {
   const before = new Map(scene);
   for (const object of objects) {
@@ -214,15 +214,15 @@ export function arriveAt(scene: Scene, objects: readonly Element[], step: number
   holdSteps(scene, before);
 }
 
-/** Vaut pour l'objet à toutes ses étapes. */
+/** Holds for the object at all its steps. */
 export const setEffect = (scene: Scene, objects: readonly Element[], effect: Effect) =>
   objects.forEach((object) => versionsOf(present(scene), object).forEach((version) => tag(scene, version, { effect })));
 
-/** Sans clé, des versions d'un même objet en reçoivent une à elles : elles restent liées entre elles. */
+/** Without a key, versions of the same object get one of their own: they stay linked to each other. */
 function setKey(scene: Scene, versions: readonly Element[], key = versions.length > 1 ? newKey() : undefined) {
   for (const version of versions) tag(scene, version, { key });
 }
-/** Les objets deviennent le même, à toutes leurs étapes. Dans leurs frames, un autre objet qui portait ce lien le perd. */
+/** The objects become the same one, at all their steps. In their frames, another object that had this link loses it. */
 export function link(scene: Scene, objects: readonly Element[], key = objects.map(keyOf).find(Boolean) ?? newKey()) {
   const before = new Map(scene);
   const versions = objects.flatMap((object) => versionsOf(present(scene), object));
@@ -234,13 +234,13 @@ export function link(scene: Scene, objects: readonly Element[], key = objects.ma
 }
 export const unlink = (scene: Scene, objects: readonly Element[]) => objects.forEach((object) => setKey(scene, versionsOf(present(scene), object)));
 
-/** Change la taille des frames. Leur contenu ne bouge pas. */
+/** Changes the size of the frames. Their content does not move. */
 export const resize = (scene: Scene, frames: readonly Element[], { width, height }: { width: number; height: number }) =>
   frames.forEach((frame) => patch(scene, frame, { width, height }));
 
 const insideOf = (scene: Scene, frame: Element) => present(scene).filter((element) => element.frameId === frame.id && isObject(element));
 
-/** Ajoute une étape après `step`. Elle commence avec tout ce que contient `step`. */
+/** Adds a step after `step`. It starts with everything that `step` contains. */
 export function insertStep(scene: Scene, frame: Element, step: number) {
   const count = countSteps(present(scene), frame);
   for (const object of insideOf(scene, frame)) {
@@ -250,7 +250,7 @@ export function insertStep(scene: Scene, frame: Element, step: number) {
   tag(scene, frame, { steps: count + 1 });
 }
 
-/** Supprime une étape et ce qui ne change que pour elle. Les suivantes gardent leur dessin. */
+/** Deletes a step and what changes only for it. The next ones keep their drawing. */
 export function deleteStep(scene: Scene, frame: Element, step: number) {
   const before = new Map(scene);
   const objects = insideOf(scene, frame);
@@ -270,7 +270,7 @@ export function deleteStep(scene: Scene, frame: Element, step: number) {
 
 export type Difference = { kind: "arrives" | "leaves" | "moves" | "changes"; object: Element; before?: Element };
 
-/** Ce qui change entre l'étape d'avant et celle-ci. */
+/** What changes between the step before and this one. */
 export function differencesAt(scene: readonly Element[], frameId: string, step: number): Difference[] {
   if (step < 2) return [];
   const [before, now] = [objectsAt(scene, frameId, step - 1), objectsAt(scene, frameId, step)];
@@ -287,11 +287,11 @@ export function differencesAt(scene: readonly Element[], frameId: string, step: 
   ];
 }
 
-// ---------- ce que l'utilisateur dessine ----------
+// ---------- what the user draws ----------
 
 /**
- * Reporte dans la scène ce que l'utilisateur a fait dans l'éditeur, à l'étape affichée de chaque frame.
- * `editor` : ce que l'éditeur contient, `changed` : les éléments qu'il a changés, `behind` : voir linkCopies.
+ * Carries into the scene what the user did in the editor, at the shown step of each frame.
+ * `editor`: what the editor contains, `changed`: the elements it changed, `behind`: see linkCopies.
  */
 export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, changed: Iterable<string>, stepIn: StepIn, behind: ReadonlyMap<string, string> = new Map()) {
   const before = new Map(scene);
@@ -303,11 +303,11 @@ export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, chang
   const stepOfFrame = (frameId: string | null) => steps.get(frameId) ?? 1;
   const labelIn = (id: string) => [...editor.values()].find((element) => element.type === "text" && element.containerId === id && !element.isDeleted);
 
-  // Alt+glisser : la copie laissée sur place prend le rôle de l'original, avec ses étapes. L'original, qui se déplace, est le nouveau.
+  // Alt+drag: the copy left in place takes the role of the original, with its steps. The original, which moves, is the new one.
   const copyOf = new Map([...behind].map(([copy, original]) => [original, copy]));
   for (const [copy, original] of behind) {
     const left = editor.get(copy);
-    if (left?.type === "text" && left.containerId) continue; // le texte d'une boîte passe avec elle
+    if (left?.type === "text" && left.containerId) continue; // the text of a box goes with the box
     const old = before.get(original)!, oldLabel = labelOf(all, old), label = labelIn(copy);
     const frameId = copyOf.get(old.frameId ?? "") ?? old.frameId;
     erase(scene, old);
@@ -331,7 +331,7 @@ export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, chang
     const old = shown.has(frame.id) && scene.get(frame.id);
     const children = old ? present(scene).filter((element) => element.frameId === frame.id) : [];
     if (frame.isDeleted) for (const child of children) patch(scene, child, { isDeleted: true });
-    // Déplacée, et non agrandie par un bord : ses objets la suivent, même ceux des autres étapes.
+    // Moved, and not enlarged by an edge: its objects follow it, even those of the other steps.
     else if (old && old.width === frame.width && old.height === frame.height) {
       for (const child of children) patch(scene, child, { x: child.x + frame.x - old.x, y: child.y + frame.y - old.y });
     }
@@ -346,7 +346,7 @@ export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, chang
     if (label) scene.set(label.id, { ...label, customData: undefined });
   }
 
-  // Le texte d'une boîte change avec sa boîte. Les textes seuls passent en dernier : l'un d'eux vient peut-être de quitter une boîte.
+  // The text of a box changes with its box. Single texts go last: one of them may have just left a box.
   const owners = new Set(touched.filter((element) => !isFrame(element)).map((element) => (element.type === "text" && element.containerId && editor.has(element.containerId) ? element.containerId : element.id)));
   for (const object of [...owners].map((id) => editor.get(id)!).sort((a, b) => Number(a.type === "text") - Number(b.type === "text"))) {
     const { id } = object;
@@ -357,7 +357,7 @@ export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, chang
       if (known) leave(scene, old, stepOfFrame(old.frameId));
       continue;
     }
-    // Un texte seul mis dans une boîte n'est plus un objet : il reste seul aux étapes d'avant.
+    // A single text put in a box is no longer an object: it stays alone at the earlier steps.
     const alone = label && shown.has(label.id) && scene.get(label.id);
     if (alone && isObject(alone)) {
       const from = stepOfFrame(alone.frameId);
@@ -379,7 +379,7 @@ export function commit(scene: Scene, editor: ReadonlyMap<string, Element>, chang
     }
     const current = scene.get(id)!, words = labelOf(present(scene), current);
     if (object.frameId !== current.frameId) {
-      // Sorti de sa frame, ou passé dans une autre : il n'est plus dans la première à partir de son étape affichée.
+      // Out of its frame, or moved to another one: it is no longer in the first one from its shown step on.
       const from = stepOfFrame(current.frameId);
       if (stepOf(current) < from) keepBefore(scene, current, from);
       tag(scene, current, { step: from });

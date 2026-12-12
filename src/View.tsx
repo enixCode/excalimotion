@@ -9,7 +9,7 @@ import { useTheme } from "./theme.ts";
 
 export type Shared = { name: string; elements: ExcalidrawElement[]; appState: Partial<AppState>; files: BinaryFiles; mediaUrl: string };
 
-/** Une scène partagée : la présentation d'abord, puis le dessin, sans pouvoir rien y changer. */
+/** A shared scene: the presentation first, then the drawing, without being able to change anything in it. */
 export function View({ name, elements, appState, files, mediaUrl }: Shared) {
   const theme = useTheme();
   const [{ scene, drawing }] = useState(() => {
@@ -24,14 +24,14 @@ export function View({ name, elements, appState, files, mediaUrl }: Shared) {
     <div className="app">
       <div className="editor">
         <Excalidraw
-          langCode="fr-FR"
+          langCode="en"
           theme={theme}
           name={name}
           viewModeEnabled
           initialData={{ elements: drawing, files, appState: { viewBackgroundColor: background } }}
           excalidrawAPI={(api) => {
             const stop = api.onChange(() => {
-              stop(); // le premier appel : le dessin est chargé
+              stop(); // the first call: the drawing is loaded
               api.scrollToContent(undefined, { fitToContent: true });
             });
           }}
@@ -41,8 +41,8 @@ export function View({ name, elements, appState, files, mediaUrl }: Shared) {
             <MainMenu.DefaultItems.Help />
           </MainMenu>
         </Excalidraw>
-        {/* Sur mobile, Excalidraw n'affiche pas renderTopRightUI en lecture seule. */}
-        {first && <button type="button" className={theme === "dark" ? "read dark" : "read"} onClick={() => setPlaying(true)}>Lire</button>}
+        {/* On mobile, Excalidraw does not show renderTopRightUI in read-only mode. */}
+        {first && <button type="button" className={theme === "dark" ? "read dark" : "read"} onClick={() => setPlaying(true)}>Play</button>}
       </div>
       {playing && <Player {...{ scene, files, mediaUrl, background }} start={{ frame: first, step: 1 }} dark={theme === "dark"} onClose={() => setPlaying(false)} />}
     </div>

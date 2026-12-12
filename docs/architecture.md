@@ -1,315 +1,316 @@
-# excali-motion : architecture
+# excalimotion: architecture
 
-Le schéma des services est dans [`services.svg`](../services.svg).
+The diagram of the services is in [`services.svg`](../services.svg).
 
-- **Écrit** : l'éditeur et sa barre d'étapes, les espaces et leur lien d'accès, le mot de passe, le lien de lecture, la synchronisation avec les fichiers, la connexion de Claude Code, la lecture animée, les vidéos, les GIF et YouTube.
-- **Reste à écrire** : la lecture dans une iframe, le partage d'une scène en modification, l'export vidéo.
+- **Written**: the editor and its steps bar, the spaces and their access link, the password, the read-only link, the sync with the files, the Claude Code connection, the animated playback, the videos, GIFs and YouTube.
+- **Still to write**: playback in an iframe, sharing a scene for editing, the video export.
 
-## Principe
+## Principle
 
-- **Le navigateur dessine tout** : édition, animation, conversion des éléments, mesure du texte.
-- **Le serveur garde les fichiers** : il fusionne les modifications, écrit `spaces/` et prévient les onglets ouverts.
-- **Pas de compte** : un mot de passe ouvre l'app, puis un UUID ouvre un espace.
-- **Un fichier `.excalidraw` par scène** : il reste lisible par excalidraw.com.
+- **The browser draws everything**: editing, animation, element conversion, text measuring.
+- **The server keeps the files**: it merges the changes, writes `spaces/` and notifies the open tabs.
+- **No account**: a password opens the app, then a UUID opens a space.
+- **One `.excalidraw` file per scene**: excalidraw.com can still read it.
 
 ## Services
 
-| Conteneur | Image | Rôle |
+| Container | Image | Role |
 |---|---|---|
-| `web` | `nginx:1.30.6-alpine` | Donne la page et les polices, relaie `/api` et `/mcp`. Seul port ouvert : `127.0.0.1:8095` |
-| `server` | `node:26-slim` | Vérifie l'accès, lit, fusionne et écrit les scènes, prévient les onglets, répond à Claude Code |
+| `web` | `nginx:1.30.6-alpine` | Serves the page and the fonts, relays `/api` and `/mcp`. The only open port: `127.0.0.1:8095`. Variable `DOMAIN`: the domain of a proxy placed in front |
+| `server` | `node:26-slim` | Checks access, reads, merges and writes the scenes, notifies the tabs, answers Claude Code |
 
-Le dossier `spaces/` du projet est monté dans `server`.
+The project folder `spaces/` is mounted in `server`. The image also holds the example scene, for a setup that uses a Docker volume.
 
-## Fichiers
+## Files
 
 ```
 spaces/
-  demo.excalidraw          copiée dans chaque nouvel espace
-  shares.json              liens de lecture
-  7f3a…/                   un dossier par utilisateur, nommé par sa clé
+  demo.excalidraw          copied into each new space
+  shares.json              read-only links
+  7f3a…/                   one folder per user, named by its key
     demo.excalidraw
     llm.excalidraw
-    media/                 vidéos et GIF de ses scènes
+    media/                 videos and GIFs of its scenes
 ```
 
-Seule `demo.excalidraw` est dans git. Le reste de `spaces/` est ignoré, car le nom d'un dossier est une clé d'accès.
+Only `demo.excalidraw` is in git. The rest of `spaces/` is ignored, because a folder name is an access key.
 
-## Accès
+## Access
 
-| Accès | Il ouvre | Où il est gardé |
+| Access | It opens | Where it is kept |
 |---|---|---|
-| **Mot de passe** | L'app. Sans lui, aucune donnée ne sort, sauf par un lien de lecture | Variable `APP_PASSWORD` du conteneur `server`. Vide, l'app s'ouvre sans |
-| **Clé d'espace** (UUID) | Toutes les scènes d'un utilisateur, en lecture et en modification | localStorage de son navigateur, réglage MCP de son Claude Code |
-| **Lien de lecture** (UUID) | Une seule scène, sans mot de passe et sans rien pouvoir changer | `shares.json` |
+| **Password** | The app. Without it, no data leaves, except through a read-only link | Variable `APP_PASSWORD` of the `server` container. When empty, the app opens without it |
+| **Space key** (UUID) | All the scenes of a user, to read and to change | localStorage of their browser, MCP setting of their Claude Code |
+| **Read-only link** (UUID) | One scene only, without a password and without any way to change it | `shares.json` |
 
-- **Session** : un bon mot de passe pose un cookie signé avec lui (`HttpOnly`, `SameSite=Lax`), valable 30 jours. Changer le mot de passe ferme toutes les sessions.
-- **Essais à la chaîne** : `web` accepte 6 essais d'affilée par adresse IP, puis 10 par minute.
-- **Claude Code** n'a pas le mot de passe : sa clé d'espace suffit pour `/mcp`, et une adresse de `upload_url` pour un envoi.
-- **Première visite** : le serveur crée l'espace et renvoie la clé. Le navigateur la garde.
-- **Autre navigateur ou données effacées** : le lien `/open#<clé>` rend l'accès. L'éditeur propose de copier ce lien.
-- **Lien de lecture** : `/view#<jeton>`. La réponse ne contient ni la clé de l'espace, ni les éléments supprimés, ni les fichiers des autres scènes.
-- **Arrêter un partage** : le lien ne marche plus. Une page déjà ouverte garde ce qu'elle affiche. Un nouveau partage donne un autre lien.
-- **Journaux** : la partie d'une adresse après `#` n'est jamais envoyée au serveur, et `web` n'écrit pas les adresses de `/api`.
-- **Deviner une clé** : aucune route ne liste les espaces ni les liens, et un UUID aléatoire a 2^122 valeurs possibles.
-- **Autre site ouvert dans le même navigateur** : `web` refuse tout domaine autre que `localhost`, et `server` refuse toute demande qui n'est pas du JSON. Un autre site ne peut donc ni lire ni écrire une scène.
+- **Session**: a correct password sets a cookie signed with it (`HttpOnly`, `SameSite=Lax`), valid for 30 days. Changing the password closes all sessions.
+- **Repeated attempts**: `web` accepts 6 attempts in a row per IP address, then 10 per minute.
+- **Claude Code** does not have the password: its space key is enough for `/mcp`, and an address from `upload_url` for an upload.
+- **First visit**: the server creates the space and returns the key. The browser keeps it.
+- **Another browser or erased data**: the link `/open#<key>` gives access back. The editor offers to copy this link.
+- **Read-only link**: `/view#<token>`. The response contains no space key, no deleted element and no file of the other scenes.
+- **Stop a share**: the link no longer works. A page that is already open keeps what it shows. A new share gives a different link.
+- **Logs**: the part of an address after `#` is never sent to the server, and `web` does not log the addresses of `/api`.
+- **Guess a key**: no route lists the spaces or the links, and a random UUID has 2^122 possible values.
+- **Another site open in the same browser**: `web` refuses any domain other than `localhost` and the one in `DOMAIN`, and `server` refuses any request that is not JSON. So another site can neither read nor write a scene.
 
-`shares.json` contient une ligne par lien :
+`shares.json` holds one line per link:
 
 ```json
 { "c41d…": { "space": "7f3a…", "scene": "llm" } }
 ```
 
-Limites :
+Limits:
 
-- Toute personne qui reçoit un lien ou une clé peut l'utiliser et le transmettre.
-- Le port reste limité à ce PC, donc un lien de lecture aussi. Pour un accès depuis une autre machine, HTTPS est obligatoire, sinon le mot de passe et la clé se lisent sur le réseau.
+- Anyone who receives a link or a key can use it and pass it on.
+- The port stays limited to this PC, so a read-only link does too. For access from another machine, put an HTTPS proxy in front and set `DOMAIN`: without HTTPS, the password and the key can be read on the network.
+- Behind a proxy, `web` sees one address for everybody: the limit on password attempts is then shared by all visitors.
 
-## Une seule forme de modification
+## One form of change
 
-Chaque modification est une liste d'éléments avec leur numéro de version, quelle que soit son origine.
+Every change is a list of elements with their version number, whatever its origin.
 
-| Origine | Chemin |
+| Origin | Path |
 |---|---|
-| L'éditeur | Onglet, puis `server` |
-| Claude Code, par MCP | `server`, puis les onglets ouverts, qui calculent les éléments sans rien changer. La première réponse revient à `server` |
-| Un outil qui modifie le fichier (VS Code, git) | Fichier, puis `server` |
+| The editor | Tab, then `server` |
+| Claude Code, through MCP | `server`, then the open tabs, which compute the elements without changing anything. The first answer returns to `server` |
+| A tool that changes the file (VS Code, git) | File, then `server` |
 
-Pour chaque modification, `server` fait toujours la même chose :
+For each change, `server` always does the same thing:
 
-1. Garder la version la plus haute de chaque élément. C'est la règle de fusion d'Excalidraw (`reconcileElements`).
-2. Écrire le fichier.
-3. Prévenir tous les autres onglets ouverts sur la scène.
+1. Keep the highest version of each element. This is the merge rule of Excalidraw (`reconcileElements`).
+2. Write the file.
+3. Notify all the other tabs open on the scene.
 
-Conséquences :
+Consequences:
 
-- Deux onglets modifient une scène sans s'écraser. S'ils modifient le même élément, la version la plus haute gagne.
-- Un onglet ne recharge jamais sa propre sauvegarde.
-- Ctrl+Z annule une modification de Claude, mais pas celle d'un autre onglet.
+- Two tabs change a scene without overwriting each other. If they change the same element, the highest version wins.
+- A tab never reloads its own save.
+- Ctrl+Z undoes a change by Claude, but not a change by another tab.
 
-Docker Desktop ne signale pas les changements d'un dossier placé sous `C:\`. `server` relit donc la date du fichier toutes les 300 ms.
+Docker Desktop does not report the changes of a folder placed under `C:\`. So `server` rereads the date of the file every 300 ms.
 
-Si un outil laisse un fichier illisible, `server` ne l'écrase pas. L'éditeur affiche le problème et garde les modifications jusqu'à la réparation ou la suppression du fichier.
+If a tool leaves an unreadable file, `server` does not overwrite it. The editor shows the problem and keeps the changes until the file is repaired or deleted.
 
 ## Modules
 
 ```
-excali-motion/
+excalimotion/
   compose.yaml
-  Dockerfile           page construite par Vite, image nginx, image node
+  Dockerfile           page built by Vite, nginx image, node image
   nginx.conf
   index.html
-  src/                 dans le navigateur
-    main.tsx           /edit, /view et /open
-    space.ts           clé dans localStorage, liens, commande pour Claude Code
-    theme.ts           clair ou sombre, selon l'ordinateur
-    Login.tsx          demande le mot de passe
-    View.tsx           page d'un lien de lecture
-    Editor.tsx         l'éditeur Excalidraw, son menu, le panneau d'animation
-    Timeline.tsx       barre des étapes et ses vignettes
-    Traces.tsx         ce qui change à l'étape affichée, en orange sur le dessin
-    doc.ts             la scène complète, l'étape affichée, annuler et rétablir
-    steps.ts           règles des étapes, sans navigateur
-    sync.ts            envoie et reçoit les modifications
-    jobs.ts            exécute les demandes de Claude : modification, image
-    edit.ts            transforme le format court de Claude en éléments Excalidraw
-    arrow.ts           tracé d'une flèche entre deux éléments
-    links.ts           lien, étapes et effet de chaque objet
-    formats.ts         formats des frames et calcul de leur taille
-    media.ts           ajoute une vidéo ou un GIF, extrait sa première image
+  src/                 in the browser
+    main.tsx           /edit, /view and /open
+    space.ts           key in localStorage, links, command for Claude Code
+    theme.ts           light or dark, from the computer
+    Login.tsx          asks for the password
+    View.tsx           page of a read-only link
+    Editor.tsx         the Excalidraw editor, its menu, the animation panel
+    Timeline.tsx       steps bar and its thumbnails
+    Traces.tsx         what changes at the step shown, in orange on the drawing
+    doc.ts             the full scene, the step shown, undo and redo
+    steps.ts           rules of the steps, without a browser
+    sync.ts            sends and receives the changes
+    jobs.ts            runs the requests of Claude: change, image
+    edit.ts            turns the short format of Claude into Excalidraw elements
+    arrow.ts           path of an arrow between two elements
+    links.ts           link, steps and effect of each object
+    formats.ts         formats of the frames and computation of their size
+    media.ts           adds a video or a GIF, extracts its first image
     play/
-      frames.ts        liste des étapes, pièces et cadrage de chacune
-      stage.ts         dessin des pièces et passage d'une étape à l'autre
-      Player.tsx       fenêtre de lecture, clavier et boutons
+      frames.ts        list of steps, pieces and framing of each one
+      stage.ts         drawing of the pieces and transition from one step to the next
+      Player.tsx       playback window, keyboard and buttons
   server/
-    main.ts            routes HTTP
-    spaces.ts          espaces
-    shares.ts          liens de lecture
-    room.ts            limite de place sur le disque
-    names.ts           noms de scène et de fichier permis
-    media.ts           enregistre les fichiers, donne à Claude une adresse d'envoi
-    scenes.ts          fichiers, fusion, surveillance
-    mcp.ts             outils de Claude Code
-    jobs.ts            demande un travail aux onglets ouverts
-    short.ts           format court lu par Claude
-    check.ts           défauts de placement signalés à Claude
+    main.ts            HTTP routes
+    spaces.ts          spaces
+    shares.ts          read-only links
+    room.ts            limit of disk space
+    names.ts           allowed scene and file names
+    media.ts           saves the files, gives Claude an upload address
+    scenes.ts          files, merge, watching
+    mcp.ts             tools of Claude Code
+    jobs.ts            asks the open tabs for a job
+    short.ts           short format read by Claude
+    check.ts           placement defects reported to Claude
   tests/
   spaces/
 ```
 
-## Étapes, liens et effets
+## Steps, links and effects
 
-Tout est dans `customData`, le champ qu'Excalidraw réserve aux applications. Un fichier `.excalidraw` contient donc toutes les étapes.
+Everything is in `customData`, the field that Excalidraw reserves for applications. So an `.excalidraw` file holds all the steps.
 
-| Champ | Sens | Sans ce champ |
+| Field | Meaning | Without this field |
 |---|---|---|
-| `key` | Deux objets de même clé sont le même objet, à deux moments | Pas de lien |
-| `step` | L'étape de la frame où l'objet arrive | Étape 1 |
-| `until` | La dernière étape où l'objet est là | Il reste jusqu'à la fin |
-| `effect` | Pour une flèche : `draw`, `fade`, `flow` ou `dot` | `draw` |
-| `steps` | Sur une frame : son nombre d'étapes, même si rien ne change à la dernière | La dernière étape où un objet change |
+| `key` | Two objects with the same key are the same object, at two moments | No link |
+| `step` | The step of the frame where the object arrives | Step 1 |
+| `until` | The last step where the object is there | It stays until the end |
+| `effect` | For an arrow: `draw`, `fade`, `flow` or `dot` | `draw` |
+| `steps` | On a frame: its number of steps, even if nothing changes at the last one | The last step where an object changes |
 
-**Un objet qui change a deux versions** : deux éléments de même clé dans la même frame. À son étape, la seconde prend la place de la première. Rien n'est écrit pour un objet qui ne change pas.
+**An object that changes has two versions**: two elements with the same key in the same frame. At its step, the second takes the place of the first. Nothing is written for an object that does not change.
 
-`doc.ts` garde la scène complète. L'éditeur reçoit seulement ce qu'on voit à l'étape affichée, et ce qu'il change est reporté dans la scène à la fin de chaque geste :
+`doc.ts` keeps the full scene. The editor receives only what is visible at the step shown, and what it changes is carried back into the scene at the end of each gesture:
 
-| L'utilisateur | La scène |
+| The user | The scene |
 |---|---|
-| Change un objet à l'étape n | L'état d'avant devient une version à part, pour les étapes 1 à n - 1 |
-| Change un objet à une étape où il a déjà changé | Cette version est modifiée |
-| Change un objet qui change encore plus loin | Les versions suivantes prennent la correction, sauf pour ce qu'elles changent elles-mêmes |
-| Supprime un objet à l'étape n | Il reçoit `until` = n - 1 |
-| Ajoute un objet à l'étape n | Il reçoit `step` = n |
-| Déplace une frame | Tous ses objets la suivent, à toutes les étapes |
-| Ajoute ou supprime une étape | Les étapes suivantes sont décalées et gardent leur dessin |
+| Changes an object at step n | The previous state becomes a separate version, for steps 1 to n - 1 |
+| Changes an object at a step where it has already changed | This version is changed |
+| Changes an object that changes again later | The next versions take the correction, except for what they change themselves |
+| Deletes an object at step n | It receives `until` = n - 1 |
+| Adds an object at step n | It receives `step` = n |
+| Moves a frame | All its objects follow it, at all steps |
+| Adds or deletes a step | The next steps are shifted and keep their drawing |
 
-- **Flèches** : une flèche d'une étape cachée suit aussi la boîte déplacée. Une flèche coudée cachée garde son tracé.
-- **Annuler et rétablir** : `doc.ts` a son propre historique, car celui d'Excalidraw ne connaît pas les étapes cachées. Les boutons et les raccourcis sont ceux d'Excalidraw, et l'éditeur revient à l'étape du changement.
-- **Enregistrer et ouvrir** : Ctrl+S est remplacé, car Excalidraw n'enregistrerait que l'étape affichée. Un fichier ouvert remplace toute la scène.
+- **Arrows**: an arrow of a hidden step also follows the moved box. A hidden elbow arrow keeps its path.
+- **Undo and redo**: `doc.ts` has its own history, because the history of Excalidraw does not know the hidden steps. The buttons and the shortcuts are those of Excalidraw, and the editor returns to the step of the change.
+- **Save and open**: Ctrl+S is replaced, because Excalidraw would save only the step shown. An opened file replaces the whole scene.
 
-Un lien entre deux frames n'est jamais deviné, ni par le texte ni par la position.
+A link between two frames is never guessed, neither from the text nor from the position.
 
-| Action | Effet sur la clé |
+| Action | Effect on the key |
 |---|---|
-| Dupliquer une frame (Ctrl+D, Alt+glisser, copier et coller) | La copie contient l'étape affichée, en une seule étape. Chaque objet et sa copie ont la même clé |
-| Dupliquer un objet seul | La copie n'a pas de clé |
-| « Lier » | Les objets choisis prennent la même clé. Dans une frame et à une étape, une clé désigne un seul objet : l'ancien la perd |
-| « Délier » | L'objet choisi n'est plus lié aux autres frames. Ses propres versions restent liées |
-| `key` dans `edit_scene` | Claude pose la clé, ou la retire avec un texte vide |
+| Duplicate a frame (Ctrl+D, Alt+drag, copy and paste) | The copy contains the step shown, as a single step. Each object and its copy have the same key |
+| Duplicate a single object | The copy has no key |
+| "Link" | The selected objects take the same key. In one frame and at one step, a key names a single object: the old one loses it |
+| "Unlink" | The selected object is no longer linked to the other frames. Its own versions stay linked |
+| `key` in `edit_scene` | Claude sets the key, or removes it with an empty text |
 
-## Lecture animée
+## Animated playback
 
-1. Excalidraw dessine chaque objet en SVG (`exportToSvg`), une seule fois. Le texte d'une boîte est une pièce à part, pour ne pas se déformer.
-2. Le navigateur passe d'une étape à l'autre avec Web Animations, en 0,7 s.
-3. L'étape suivante est dessinée d'avance.
+1. Excalidraw draws each object as SVG (`exportToSvg`), only once. The text of a box is a separate piece, so it does not get distorted.
+2. The browser moves from one step to the next with Web Animations, in 0.7 s.
+3. The next step is drawn in advance.
 
-| Pièce | Passage |
+| Piece | Transition |
 |---|---|
-| Liée, même forme | Le tracé, les couleurs, la place et la taille passent de l'une à l'autre |
-| Liée, autre forme (hachures, autre texte) | Fondu de l'une à l'autre, en se déplaçant |
-| Nouvelle | Entre en fondu, de haut en bas puis de gauche à droite. Une flèche entre en dernier, avec son effet |
-| Retirée | Sort en fondu |
+| Linked, same shape | The path, the colors, the place and the size pass from one to the other |
+| Linked, other shape (hatching, other text) | Fade from one to the other, while moving |
+| New | Fades in, from top to bottom then from left to right. An arrow comes in last, with its effect |
+| Removed | Fades out |
 
-| Effet d'une flèche | Moyen |
+| Arrow effect | Means |
 |---|---|
-| `draw` | Un masque suit le tracé et découvre le trait |
-| `fade` | Opacité |
-| `flow` | Trait pointillé, `stroke-dashoffset` en boucle |
-| `dot` | Un rond suit le tracé (`offset-path`), en boucle |
+| `draw` | A mask follows the path and uncovers the stroke |
+| `fade` | Opacity |
+| `flow` | Dashed stroke, `stroke-dashoffset` in a loop |
+| `dot` | A circle follows the path (`offset-path`), in a loop |
 
-- **Même tremblé partout** : Excalidraw change le trait à main levée à chaque duplication. La lecture garde celui de la première frame lue, donc un objet qui n'a pas changé reste immobile.
-- **Rien n'est écrit** : le lecteur reçoit les éléments et n'a pas accès à `sync.ts`. Il retient aussi le clavier, que l'éditeur écoute dans toute la page.
-- **Fluidité mesurée** en 1920 × 1080 sur un Intel Iris Xe, avec 30 objets en mouvement : 60 images par seconde tant que 10 objets au plus changent de forme en même temps, environ 30 au-delà.
-- **Navigateur sans la propriété CSS `d`** : un objet qui change de taille passe en fondu au lieu de se transformer.
+- **Same wobble everywhere**: Excalidraw changes the freehand stroke at each duplication. Playback keeps the one of the first frame played, so an object that did not change stays still.
+- **Nothing is written**: the player receives the elements and has no access to `sync.ts`. It also holds the keyboard, which the editor listens to on the whole page.
+- **Smoothness measured** at 1920 × 1080 on an Intel Iris Xe, with 30 moving objects: 60 frames per second as long as at most 10 objects change shape at the same time, about 30 beyond that.
+- **Browser without the CSS property `d`**: an object that changes size fades instead of transforming.
 
-## Vidéos, GIF et YouTube
+## Videos, GIFs and YouTube
 
-1. Une vidéo déposée est envoyée au serveur, qui l'écrit dans `media/` sous l'empreinte de son contenu : `<empreinte>.mp4`.
-2. Excalidraw reçoit une image ordinaire, la première du film, avec ce nom comme identifiant de fichier (`generateIdForFile`).
-3. À la lecture, une image dont l'identifiant finit par `.mp4`, `.webm` ou `.gif` est remplacée par le vrai fichier.
+1. A dropped video is sent to the server, which writes it in `media/` under the hash of its content: `<hash>.mp4`.
+2. Excalidraw receives an ordinary image, the first one of the film, with this name as file identifier (`generateIdForFile`).
+3. During playback, an image whose identifier ends in `.mp4`, `.webm` or `.gif` is replaced by the real file.
 
-- Dans l'éditeur, c'est donc une image : calques, taille, rotation, étapes et liens marchent sans code de plus.
-- **YouTube** : Excalidraw garde l'adresse dans un élément `embeddable`. La lecture reprend la page que son export fabrique, et seulement si elle vient de `https://www.youtube.com/embed/`. Un autre site reste un simple lien.
-- **Claude** envoie ses fichiers avec `curl` à l'adresse donnée par `upload_url`. L'onglet ouvert extrait la première image, puis `edit_scene` ajoute l'élément.
-- Le film d'un objet lié est le même à chaque étape : il continue pendant que l'objet se déplace (`moveBefore` pour YouTube, sinon la vidéo recommencerait).
-- Une vidéo démarre quand elle arrive, avec le son, une seule fois. Elle s'arrête quand elle sort. Un GIF tourne en boucle.
-- 500 Mo au plus par fichier. Le serveur l'écrit au fur et à mesure, sans le garder en mémoire.
-- **Limites** : Ctrl+Z ne retire pas une image ou une vidéo déposée (comportement d'Excalidraw 0.18, Suppr la retire), un recadrage est ignoré à la lecture, et un fichier retiré d'une scène reste dans `media/` jusqu'à la suppression de la scène. YouTube demande Internet, et recommence à chaque déplacement dans un navigateur sans `moveBefore`.
+- In the editor, it is an image: layers, size, rotation, steps and links work with no extra code.
+- **YouTube**: Excalidraw keeps the address in an `embeddable` element. Playback takes the page that its export makes, and only if it comes from `https://www.youtube.com/embed/`. Any other site stays a simple link.
+- **Claude** sends its files with `curl` to the address given by `upload_url`. The open tab extracts the first image, then `edit_scene` adds the element.
+- The film of a linked object is the same at each step: it continues while the object moves (`moveBefore` for YouTube, otherwise the video would restart).
+- A video starts when it arrives, with sound, only once. It stops when it leaves. A GIF loops.
+- 500 MB at most per file. The server writes it as it arrives, without keeping it in memory.
+- **Limits**: Ctrl+Z does not remove a dropped image or video (behavior of Excalidraw 0.18, Delete removes it), a crop is ignored during playback, and a file removed from a scene stays in `media/` until the scene is deleted. YouTube needs the Internet, and restarts at each move in a browser without `moveBefore`.
 
-## Sécurité des fichiers
+## File security
 
-| Risque | Protection |
+| Risk | Protection |
 |---|---|
-| Fichier piégé qui attaque un programme de conversion | Le serveur n'ouvre jamais un fichier : seul le navigateur le lit, dans son bac à sable |
-| Page web ou script déguisé en vidéo | Six types permis, SVG refusé, type imposé par l'extension et `nosniff` |
-| Nom de fichier qui sort du dossier | Le nom est l'empreinte du contenu, jamais celui donné par l'utilisateur |
-| Serveur utilisé pour atteindre le réseau local | Le serveur ne télécharge rien : Claude télécharge lui-même, puis envoie |
-| Clé de l'espace vue par Claude pendant un envoi | Adresse d'envoi à part, valable 10 minutes, qui ne permet de rien lire |
-| Site web qui appelle le serveur local | Port limité à ce PC, nom de domaine vérifié, aucun droit donné aux autres sites |
-| Adresse piégée dans une scène reçue | Seul YouTube est ouvert à la lecture, dans une fenêtre isolée (`sandbox`) |
-| Disque rempli par une personne | `spaces/` est limité à `MAX_DISK_GB` (10 Go par défaut), tous espaces réunis. Une fois plein, un dessin qui diminue est encore enregistré |
+| Malicious file that attacks a conversion program | The server never opens a file: only the browser reads it, in its sandbox |
+| Web page or script disguised as a video | Six allowed types, SVG refused, type forced by the extension and `nosniff` |
+| File name that leaves the folder | The name is the hash of the content, never the one given by the user |
+| Server used to reach the local network | The server downloads nothing: Claude downloads the file, then uploads it |
+| Space key seen by Claude during an upload | Separate upload address, valid for 10 minutes, that cannot read anything |
+| Website that calls the local server | Port limited to this PC, domain name checked, no right given to other sites |
+| Malicious address in a received scene | Only YouTube is opened during playback, in an isolated window (`sandbox`) |
+| Disk filled by one person | `spaces/` is limited to `MAX_DISK_GB` (10 GB by default), all spaces together. Once full, a drawing that gets smaller is still saved |
 
-Avant une mise en ligne : HTTPS et un mot de passe, sinon un inconnu peut créer des espaces et prendre toute cette place.
+Before going online: an HTTPS proxy and a password, otherwise a stranger can create spaces and take all this space.
 
 ## Pages
 
-| Adresse | Rôle |
+| Address | Role |
 |---|---|
-| `/edit/<scène>` | L'éditeur, sur une scène de son propre espace, avec la clé du localStorage |
-| `/view#<jeton>` | Une scène partagée : la présentation, puis le dessin en lecture seule |
-| `/open#<clé>` | Enregistre la clé dans ce navigateur |
+| `/edit/<scene>` | The editor, on a scene of its own space, with the key from localStorage |
+| `/view#<token>` | A shared scene: the presentation, then the drawing in read-only mode |
+| `/open#<key>` | Saves the key in this browser |
 
 ## Routes
 
-Sans mot de passe : `login`, `uploads`, `shares` et `/mcp`. Toutes les autres répondent 401 sans session.
+Without a password: `login`, `uploads`, `shares` and `/mcp`. All the others answer 401 without a session.
 
-| Route | Rôle |
+| Route | Role |
 |---|---|
-| `POST /api/login` | Vérifie le mot de passe et ouvre une session |
-| `POST /api/spaces` | Crée un espace et renvoie sa clé |
-| `GET /api/spaces/:key` | Les scènes de l'espace, et celles qui sont partagées |
-| `POST /api/spaces/:key/media` | Enregistre un fichier et renvoie son nom |
-| `PUT /api/uploads/:id/:name` | Même chose pour Claude, avec une adresse valable 10 minutes |
-| `GET /api/spaces/:key/media/:name` | Le fichier, entier ou en partie (`Range`) |
-| `GET /api/spaces/:key/:scene/events` | Flux vers l'onglet : scène complète, puis modifications, demandes de Claude et suppression |
-| `POST /api/spaces/:key/:scene/changes` | Modifications d'un onglet |
-| `DELETE /api/spaces/:key/:scene` | Supprime la scène, son lien de lecture et les fichiers qu'elle est seule à montrer. Ses onglets ouverts passent à une autre scène |
-| `POST` et `DELETE /api/spaces/:key/:scene/share` | Donne le jeton de lecture de la scène, ou arrête son partage |
-| `GET /api/shares/:token` | La scène partagée |
-| `GET /api/shares/:token/media/:name` | Un fichier, seulement s'il est dans cette scène |
-| `POST /api/jobs/:id` | Réponse d'un onglet à une demande de Claude. `:id` est un UUID à usage unique |
-| `/mcp` | Connexion de Claude Code, avec la clé d'espace dans l'en-tête `Authorization` |
+| `POST /api/login` | Checks the password and opens a session |
+| `POST /api/spaces` | Creates a space and returns its key |
+| `GET /api/spaces/:key` | The scenes of the space, and those that are shared |
+| `POST /api/spaces/:key/media` | Saves a file and returns its name |
+| `PUT /api/uploads/:id/:name` | The same for Claude, with an address valid for 10 minutes |
+| `GET /api/spaces/:key/media/:name` | The file, whole or in part (`Range`) |
+| `GET /api/spaces/:key/:scene/events` | Stream to the tab: full scene, then changes, requests from Claude and deletion |
+| `POST /api/spaces/:key/:scene/changes` | Changes from a tab |
+| `DELETE /api/spaces/:key/:scene` | Deletes the scene, its read-only link and the files that only it shows. Its open tabs move to another scene |
+| `POST` and `DELETE /api/spaces/:key/:scene/share` | Gives the read-only token of the scene, or stops its sharing |
+| `GET /api/shares/:token` | The shared scene |
+| `GET /api/shares/:token/media/:name` | A file, only if it is in this scene |
+| `POST /api/jobs/:id` | Answer of a tab to a request from Claude. `:id` is a single-use UUID |
+| `/mcp` | Claude Code connection, with the space key in the `Authorization` header |
 
-## Connexion de Claude Code
+## Claude Code connection
 
-Le menu de l'éditeur, « Connecter Claude Code », copie cette commande avec la clé de l'espace :
+The editor menu, "Connect Claude Code", copies this command with the space key:
 
 ```
-claude mcp add --scope user --transport http excali-motion http://localhost:8095/mcp --header "Authorization: Bearer <clé>"
+claude mcp add --scope user --transport http excalimotion http://localhost:8095/mcp --header "Authorization: Bearer <key>"
 ```
 
-| Outil | Ce que Claude obtient |
+| Tool | What Claude gets |
 |---|---|
-| `list_scenes` | Les scènes de l'espace et leurs frames |
-| `read_scene` | Les éléments d'une frame, un par ligne : identifiant, type, texte, position dans la frame, taille, style. Sans frame précisée : les textes de chaque frame |
-| `upload_url` | Une adresse pour envoyer une image, un GIF ou une vidéo de ce PC |
-| `edit_scene` | Ajouter, modifier ou supprimer des boîtes, textes, flèches, images, vidéos et frames, sans JSON Excalidraw. La réponse donne seulement les valeurs calculées par l'éditeur et les défauts de placement |
-| `view_scene` | L'image PNG d'une frame ou de toute la scène. Réservée aux cas que le calcul ne voit pas : frame très chargée, photo, dessin à main levée |
+| `list_scenes` | The scenes of the space and their frames |
+| `read_scene` | The elements of a frame, one per line: identifier, type, text, position in the frame, size, style. With no frame given: the texts of each frame |
+| `upload_url` | An address to upload an image, a GIF or a video from this PC |
+| `edit_scene` | Add, change or delete boxes, texts, arrows, images, videos and frames, without Excalidraw JSON. The response gives only the values computed by the editor and the placement defects |
+| `view_scene` | The PNG image of a frame or of the whole scene. Reserved for cases that the computation does not see: a very crowded frame, a photo, a freehand drawing |
 
-Règles de `edit_scene` :
+Rules of `edit_scene`:
 
-- Un identifiant connu modifie l'élément, et les champs absents gardent leur valeur. Un nouvel identifiant ajoute un élément.
-- Une demande est appliquée en entier, ou pas du tout si une partie est fausse.
-- Une flèche reliée (`from`, `to`) suit ses éléments. Le texte d'une boîte reste centré.
-- `key`, `step`, `until` et `effect` règlent l'animation. La même `key` désigne le même objet, dans deux frames ou à deux étapes.
-- `view_scene` montre la dernière étape, ou celle du paramètre `step`.
+- A known identifier changes the element, and the missing fields keep their value. A new identifier adds an element.
+- A request is applied in full, or not at all if a part is wrong.
+- A linked arrow (`from`, `to`) follows its elements. The text of a box stays centered.
+- `key`, `step`, `until` and `effect` set the animation. The same `key` names the same object, in two frames or at two steps.
+- `view_scene` shows the last step, or the one in the `step` parameter.
 
-Défauts signalés, sur les éléments changés seulement. Ce sont des avertissements : le dessin est toujours fait comme demandé.
+Defects reported, on the changed elements only. These are warnings: the drawing is still made as requested.
 
-| Signalé | Pas signalé, car souvent voulu |
+| Reported | Not reported, because often intended |
 |---|---|
-| Un élément touche ou dépasse le bord de sa frame | Un fond qui remplit toute la frame |
-| Deux textes se superposent | Des boîtes qui se chevauchent |
-| Deux boîtes sont décalées de 1 à 5 px | Une flèche qui passe sur des boîtes |
+| An element touches or goes past the edge of its frame | A background that fills the whole frame |
+| Two texts overlap | Boxes that overlap |
+| Two boxes are offset by 1 to 5 px | An arrow that passes over boxes |
 
-## Limites de Claude Code
+## Limits of Claude Code
 
-`edit_scene` et `view_scene` demandent un onglet ouvert. Sans onglet, l'outil répond par l'adresse à ouvrir.
+`edit_scene` and `view_scene` need an open tab. Without a tab, the tool answers with the address to open.
 
-## Dépendances
+## Dependencies
 
-| Besoin | Choix | Alternatives | Raison |
+| Need | Choice | Alternatives | Reason |
 |---|---|---|---|
-| Serveur HTTP | Hono 4.13 et `@hono/node-server` 2.1 | Fastify 5.12, Express 5.3 | Aucune dépendance, flux inclus |
-| MCP | `@modelcontextprotocol/server` 2.5 | `fastmcp` 4.30, `@modelcontextprotocol/sdk` 1.32 | SDK officiel actuel, se branche sur Hono sans adaptateur |
-| Validation | `zod` 4.6 | Valibot, ArkType | Déjà apporté par le SDK MCP |
-| Dessin pendant la lecture | `exportToSvg` d'Excalidraw | `excalidraw-animate` 0.7, deuxième éditeur en lecture seule | Mêmes traits que l'éditeur. `excalidraw-animate` dessine une scène trait par trait, sans passage entre frames |
-| Accès | Cookie signé et comparaison à temps constant, inclus dans Hono | Authelia, oauth2-proxy, `auth_basic` de nginx | Aucun paquet. `auth_basic` bloquerait Claude Code et les liens de lecture |
-| Prévenir le navigateur | Server-Sent Events, inclus dans Hono | WebSocket (`ws`), Socket.IO | Aucun paquet, reconnexion automatique |
-| Animation | Web Animations, inclus dans le navigateur | anime.js 5, GSAP 3.15, Motion 15 | Aucun paquet. Ces bibliothèques ne font ni les liens entre objets ni l'ordre des calques, et GSAP n'est pas sous licence libre |
-| Tests | `node --test` | Vitest, Jest | Inclus dans Node |
-| Version de Node | 26, maintenue jusqu'en avril 2029 | 24 (avril 2028), 22 (avril 2027) | Exécute TypeScript sans étape de construction |
+| HTTP server | Hono 4.13 and `@hono/node-server` 2.1 | Fastify 5.12, Express 5.3 | No dependency, streams included |
+| MCP | `@modelcontextprotocol/server` 2.5 | `fastmcp` 4.30, `@modelcontextprotocol/sdk` 1.32 | Current official SDK, plugs into Hono without an adapter |
+| Validation | `zod` 4.6 | Valibot, ArkType | Already brought by the MCP SDK |
+| Drawing during playback | `exportToSvg` of Excalidraw | `excalidraw-animate` 0.7, a second read-only editor | Same strokes as the editor. `excalidraw-animate` draws a scene stroke by stroke, with no transition between frames |
+| Access | Signed cookie and constant-time comparison, included in Hono | Authelia, oauth2-proxy, nginx `auth_basic` | No package. `auth_basic` would block Claude Code and the read-only links |
+| Notify the browser | Server-Sent Events, included in Hono | WebSocket (`ws`), Socket.IO | No package, automatic reconnection |
+| Animation | Web Animations, included in the browser | anime.js 5, GSAP 3.15, Motion 15 | No package. These libraries do neither the links between objects nor the order of the layers, and GSAP is not under a free license |
+| Tests | `node --test` | Vitest, Jest | Included in Node |
+| Node version | 26, maintained until April 2029 | 24 (April 2028), 22 (April 2027) | Runs TypeScript without a build step |
 
-Paquets fixés par le projet : `@excalidraw/excalidraw` 0.18.1 (version exacte), React 19, Vite 8 avec `@vitejs/plugin-react`, TypeScript 7 et les types `@types/node`, `@types/react`, `@types/react-dom`.
+Packages pinned by the project: `@excalidraw/excalidraw` 0.18.1 (exact version), React 19, Vite 8 with `@vitejs/plugin-react`, TypeScript 7 and the types `@types/node`, `@types/react`, `@types/react-dom`.
 
-Tous les paquets s'installent dans les conteneurs. Les polices sont servies par `web`, donc l'éditeur fonctionne sans Internet.
+All the packages install inside the containers. The fonts are served by `web`, so the editor works without the Internet.

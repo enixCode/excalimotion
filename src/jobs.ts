@@ -1,4 +1,4 @@
-// Ce que le serveur demande à cet onglet pour Claude (voir server/jobs.ts). Rien n'est changé ici : la modification revient par le serveur, comme pour tout autre outil.
+// What the server asks this tab for Claude (see server/jobs.ts). Nothing is changed here: the edit comes back through the server, as for any other tool.
 import { exportToCanvas } from "@excalidraw/excalidraw";
 import type { ExcalidrawFrameElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -12,7 +12,7 @@ import { byIndex, visibleIn } from "./steps.ts";
 export async function run(api: ExcalidrawImperativeAPI, doc: Doc, job: Job, mediaUrl: string): Promise<unknown> {
   doc.flush();
   if (job.type === "edit") {
-    // Sans la police, les textes sont mesurés trop larges ou trop étroits.
+    // Without the font, texts are measured too wide or too narrow.
     await document.fonts.load("20px Excalifont", job.edit.set.map((item) => item.text ?? "").join("") || "a");
     const sizes = new Map<string, Size>();
     const files: Record<string, Omit<BinaryFileData, "id">> = {};

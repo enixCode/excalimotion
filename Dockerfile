@@ -10,10 +10,11 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server ./server
+COPY --chown=node spaces ./spaces
 USER node
 CMD ["node", "server/main.ts"]
 
 FROM nginx:1.30.6-alpine AS web
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY --from=build /app/node_modules/@excalidraw/excalidraw/dist/prod/fonts /usr/share/nginx/html/fonts

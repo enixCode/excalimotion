@@ -1,5 +1,5 @@
-// La scène complète, avec toutes ses étapes, entre le serveur et Excalidraw.
-// Excalidraw reçoit seulement ce qui est visible à l'étape affichée. Ce qu'il change est reporté ici (steps.ts).
+// The full scene, with all its steps, between the server and Excalidraw.
+// Excalidraw receives only what is visible at the shown step. What it changes is carried back here (steps.ts).
 import { CaptureUpdateAction, isInvisiblySmallElement, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -7,7 +7,7 @@ import { countSteps, isObject, keyOf, linkCopies, objectsAt, type Tags } from ".
 import { byIndex, commit, deleteStep, insertStep, link, present, type Scene, visibleIn } from "./steps.ts";
 
 type Element = ExcalidrawElement;
-/** Une action à annuler : chaque élément avant et après, et les étapes affichées avant et après. */
+/** An action to undo: each element before and after, and the steps shown before and after. */
 type Action = { changes: Map<string, [Element | undefined, Element]>; shown: [Map<string, number>, Map<string, number>] };
 
 const nonce = () => Math.floor(Math.random() * 2 ** 31);
@@ -22,9 +22,9 @@ const content = (element: Element) =>
 
 export function openDoc() {
   const scene: Scene = new Map();
-  let shown = new Map<string, number>(); // l'étape affichée d'une frame, si ce n'est pas la dernière
-  let behind = new Map<string, string>(); // voir linkCopies
-  const seen = new Map<string, { nonce: number; isDeleted: boolean; tags: string }>(); // l'éditeur, la dernière fois qu'il était d'accord avec la scène
+  let shown = new Map<string, number>(); // the step shown for a frame, if it is not the last one
+  let behind = new Map<string, string>(); // see linkCopies
+  const seen = new Map<string, { nonce: number; isDeleted: boolean; tags: string }>(); // the editor, the last time it agreed with the scene
   const past: Action[] = [];
   const future: Action[] = [];
   const listeners = new Set<() => void>();
@@ -38,7 +38,7 @@ export function openDoc() {
     for (const listener of listeners) listener();
   };
 
-  /** Donne une nouvelle version à ce qui a changé depuis `before`. */
+  /** Gives a new version to what changed since `before`. */
   function settle(before: Scene) {
     const changes: Action["changes"] = new Map();
     for (const [id, element] of scene) {
@@ -61,7 +61,7 @@ export function openDoc() {
     future.length = 0;
   }
 
-  /** Montre dans l'éditeur l'étape affichée. Un élément caché y reste, marqué supprimé : Excalidraw ne sait pas en retirer un. */
+  /** Shows the shown step in the editor. A hidden element stays there, marked as deleted: Excalidraw cannot remove one. */
   function project() {
     if (!api) return;
     const state = api.getAppState();
@@ -76,14 +76,14 @@ export function openDoc() {
       return own && (busy.includes(element.id) || content(own) === content(element)) ? own : { ...element, ...versionAfter(element.id) };
     });
     const rest = elements.filter(({ id }) => !ids.has(id));
-    const drawing = rest.filter(({ id }) => !scene.has(id)); // pas encore assez grand pour être un élément
-    // À la fin et sans rang : deux versions d'un objet ont le même rang, et Excalidraw changerait celui de la version affichée.
-    // Même un objet jamais affiché y est : flush reconnaît ainsi un fichier ouvert.
+    const drawing = rest.filter(({ id }) => !scene.has(id)); // not yet big enough to be an element
+    // At the end and without a rank: two versions of an object have the same rank, and Excalidraw would change the rank of the shown version.
+    // Even an object never shown is there: flush then recognizes an opened file.
     const hidden = [...rest.filter(({ id }) => scene.has(id)), ...present(scene).filter(({ id }) => !ids.has(id) && !editor.has(id))]
       .map((element) => (element.isDeleted ? element : { ...element, isDeleted: true, ...versionAfter(element.id) }))
       .map((element) => ({ ...element, index: null }));
 
-    // Un objet choisi le reste à une autre étape, dans la version qu'on y voit.
+    // A chosen object stays chosen at another step, in the version you see there.
     const chosen = Object.keys(state.selectedElementIds).map((id) => {
       const key = !ids.has(id) && scene.has(id) && keyOf(scene.get(id)!);
       return key ? (visible.find((element) => isObject(element) && keyOf(element) === key && element.frameId === scene.get(id)!.frameId)?.id ?? id) : id;
@@ -96,7 +96,7 @@ export function openDoc() {
         ...(lost(state.selectedLinearElement) && { selectedLinearElement: null }),
         ...(lost(state.editingLinearElement) && { editingLinearElement: null }),
       } as AppState,
-      captureUpdate: CaptureUpdateAction.NEVER, // l'annulation est ici : elle connaît les étapes cachées
+      captureUpdate: CaptureUpdateAction.NEVER, // undo lives here: it knows the hidden steps
     });
     remember();
   }
@@ -106,13 +106,13 @@ export function openDoc() {
     for (const { id, versionNonce: nonce, isDeleted, customData } of elements) if (scene.has(id)) seen.set(id, { nonce, isDeleted, tags: JSON.stringify(customData) });
   }
 
-  /** Reporte ce que l'utilisateur vient de faire dans l'éditeur. */
+  /** Carries back what the user just did in the editor. */
   function flush() {
     if (!api || !seen.size && !api.getSceneElementsIncludingDeleted().length) return;
     const elements = api.getSceneElementsIncludingDeleted();
     const editor = new Map(elements.map((element) => [element.id, element as Element]));
     const changed = elements.filter((element) => seen.get(element.id)?.nonce !== element.versionNonce && (element.isDeleted || !isInvisiblySmallElement(element)));
-    // Seul un fichier ouvert à la place de la scène retire un élément, fait revenir un élément supprimé ou change des réglages. Alt+glisser aussi les change.
+    // Only a file opened in place of the scene removes an element, brings back a deleted element or changes settings. Alt+drag changes them too.
     const moved = new Set(behind.values());
     const opened = [...seen].some(([id, old]) => {
       const element = editor.get(id);
@@ -141,7 +141,7 @@ export function openDoc() {
     if (changes.size) notify();
   }
 
-  /** Une action de la timeline ou du panneau. */
+  /** An action from the timeline or the panel. */
   function change(action: () => void) {
     flush();
     const before: Scene = new Map(scene);
@@ -166,7 +166,7 @@ export function openDoc() {
     notify();
   }
 
-  /** Complète des éléments venus du serveur ou d'un fichier. Sans rang, un élément se place au-dessus de tout. */
+  /** Completes elements that came from the server or from a file. Without a rank, an element goes above everything. */
   function restore(elements: readonly Element[]) {
     const ranked = elements.filter(({ index }) => index).flatMap((element) => restoreElements([element], null));
     const others = new Set(elements.filter(({ index }) => !index).map(({ id }) => id));
@@ -175,9 +175,9 @@ export function openDoc() {
     return [...ranked, ...restoreElements([...below, ...elements.filter(({ id }) => others.has(id))], null).filter(({ id }) => others.has(id))];
   }
 
-  /** Vrai pendant une saisie ou le tracé d'une ligne point par point. */
+  /** True while you type or while you draw a line point by point. */
   const drafting = () => Boolean(api && (api.getAppState().editingTextElement || api.getAppState().multiElement));
-  // Un geste est reporté d'un bloc, quand il est fini : une seule action à annuler.
+  // A gesture is carried back as one block, when it is finished: one single action to undo.
   const flushGesture = () => void (drafting() || flush());
   const press = () => {
     flushGesture();
@@ -185,32 +185,32 @@ export function openDoc() {
   };
   const release = () => {
     pressed = false;
-    setTimeout(flushGesture); // après Excalidraw, qui finit le geste au même moment
+    setTimeout(flushGesture); // after Excalidraw, which finishes the gesture at the same time
   };
   addEventListener("pointerdown", press, true);
   for (const event of ["pointerup", "pointercancel"]) addEventListener(event, release, true);
-  addEventListener("blur", release); // la fenêtre, et non un bouton qui perd le clavier
+  addEventListener("blur", release); // the window, not a button that loses the keyboard
 
-  /** La dernière étape le reste quand une autre s'ajoute : on voit arriver ce que Claude dessine. */
+  /** The last step stays the last one when another is added: you see what Claude draws arrive. */
   function setShown(frame: Element, step: number) {
     if (step >= countSteps(present(scene), scene.get(frame.id)!)) shown.delete(frame.id);
     else shown.set(frame.id, Math.max(step, 1));
   }
 
   return {
-    /** Les éléments de départ. Renvoie ce que l'éditeur affiche. */
+    /** The start elements. Returns what the editor shows. */
     load(elements: readonly Element[]) {
       for (const element of restore(elements)) scene.set(element.id, element);
       notify();
       return visibleIn(scene, stepIn);
     },
-    /** Excalidraw a fini de charger les éléments de départ. */
+    /** Excalidraw has finished loading the start elements. */
     attach(excalidraw: ExcalidrawImperativeAPI) {
       api = excalidraw;
       project();
       notify();
     },
-    /** Des éléments venus du serveur : la version la plus haute gagne, comme dans reconcileElements d'Excalidraw. */
+    /** Elements from the server: the highest version wins, as in Excalidraw's reconcileElements. */
     receive(elements: readonly Element[], undoable: boolean) {
       flush();
       const changes: Action["changes"] = new Map();
@@ -231,13 +231,13 @@ export function openDoc() {
     redo: () => travel(future, past, 1),
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },
-    /** Vrai pendant un geste. */
+    /** True during a gesture. */
     get busy() { return pressed || drafting(); },
 
     get scene() { return scene; },
-    /** Tous les éléments présents, de toutes les étapes, dans l'ordre des calques. */
+    /** All present elements, of all steps, in layer order. */
     get elements() { return present(scene).sort(byIndex); },
-    /** Les objets que l'éditeur affiche et qui sont choisis. */
+    /** The objects that the editor shows and that are chosen. */
     chosen: (ids: Readonly<Record<string, boolean>>) => Object.keys(ids).flatMap((id) => (ids[id] && scene.has(id) && !scene.get(id)!.isDeleted ? scene.get(id)! : [])),
     stepOfFrame: (frame: Element) => stepIn(present(scene), frame),
     show(frame: Element, step: number) {
@@ -256,9 +256,9 @@ export function openDoc() {
         deleteStep(scene, frame, step);
         setShown(frame, step - 1);
       }),
-    /** Appelé par Excalidraw pendant une duplication. Renvoie les réglages à donner aux éléments nouveaux. */
+    /** Called by Excalidraw during a duplication. Returns the settings to give to the new elements. */
     duplicated(next: readonly Element[], before: readonly Element[]): Map<string, Tags> {
-      // L'éditeur ne connaît ni les réglages à jour, ni la place d'un objet avant son déplacement.
+      // The editor knows neither the up-to-date settings nor the place of an object before it moved.
       const known = before.map((element) => (scene.has(element.id) ? { ...scene.get(element.id)!, isDeleted: element.isDeleted, index: element.index } : element)) as Element[];
       const copies = linkCopies(next, known);
       const prior: Scene = new Map(scene);

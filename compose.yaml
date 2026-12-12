@@ -3,11 +3,13 @@ services:
     build: { context: ., target: web }
     ports: ["127.0.0.1:8095:80"]
     depends_on: [server]
+    environment:
+      DOMAIN: "${DOMAIN:-}" # empty: the app answers only to localhost
 
   server:
     build: { context: ., target: server }
     init: true
     environment:
-      APP_PASSWORD: "${APP_PASSWORD:-}" # vide : l'app s'ouvre sans mot de passe
-      MAX_DISK_GB: "${MAX_DISK_GB:-10}" # place de toutes les scènes et vidéos, en Go
+      APP_PASSWORD: "${APP_PASSWORD:-}" # empty: the app opens without a password
+      MAX_DISK_GB: "${MAX_DISK_GB:-10}" # size of all scenes and videos, in GB
     volumes: ["./spaces:/app/spaces"]

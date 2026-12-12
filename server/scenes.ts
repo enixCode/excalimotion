@@ -1,5 +1,5 @@
-// Une scène : son fichier, ses éléments en mémoire (supprimés compris) et les onglets ouverts dessus.
-// Une modification, d'un onglet ou du disque, est toujours une liste d'éléments : la version la plus haute de chacun gagne.
+// A scene: its file, its elements in memory (deleted ones included) and the tabs open on it.
+// A change, from a tab or from the disk, is always a list of elements: the highest version of each one wins.
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -25,11 +25,11 @@ export const Change = z.object({
 });
 type Element = z.infer<typeof Element>;
 export type Change = z.infer<typeof Change>;
-/** D'où vient une modification : le dessin d'un onglet, ou un outil (Claude, un éditeur de texte, git). */
+/** Where a change comes from: the drawing of a tab, or a tool (Claude, a text editor, git). */
 export type Origin = "tab" | "tool";
 export type Tab = (event: "tab" | "scene" | "change" | "deleted" | "problem" | "job", data: unknown) => void;
 
-// La même règle que reconcileElements d'Excalidraw, pour que le serveur et les onglets gardent le même élément.
+// The same rule as Excalidraw's reconcileElements, so the server and the tabs keep the same element.
 const wins = (next: Element, current?: Element) =>
   !current || next.version > current.version || (next.version === current.version && next.versionNonce < current.versionNonce);
 
@@ -37,7 +37,7 @@ const content = (element: Element) => JSON.stringify({ ...element, version: 0, v
 
 export class Scene {
   #path: string;
-  #text?: string; // ce que nous avons lu ou écrit en dernier : tout autre texte vient d'un autre outil
+  #text?: string; // what we last read or wrote: any other text comes from another tool
   #elements = new Map<string, Element>();
   #appState: Change["appState"] = {};
   #files: Change["files"] = {};
@@ -47,11 +47,11 @@ export class Scene {
     this.#path = path;
   }
 
-  /** Envoie la scène à l'onglet, puis toutes ses modifications. Renvoie de quoi le retirer. */
+  /** Sends the scene to the tab, then all its changes. Returns a way to remove the tab. */
   join(tab: Tab) {
     this.#readDisk();
     tab("scene", { elements: this.#ordered(), appState: this.#appState, files: this.#files });
-    // Docker Desktop ne signale pas les changements d'un dossier placé sous C:\, donc watchFile relit la date du fichier.
+    // Docker Desktop does not report the changes of a folder placed under C:\, so watchFile rereads the date of the file.
     if (!this.#tabs.size) watchFile(this.#path, { interval: 300 }, this.#onDisk);
     this.#tabs.add(tab);
     return () => {
@@ -64,32 +64,32 @@ export class Scene {
     return this.#tabs;
   }
 
-  /** Les éléments présents, dans l'ordre des calques. */
+  /** The present elements, in layer order. */
   read() {
     this.#readDisk();
     return this.#present();
   }
 
-  /** La scène, comme dans son fichier. */
+  /** The scene, as in its file. */
   content() {
     this.#readDisk();
     return this.#content();
   }
 
-  /** Une modification : fusionnée, envoyée aux autres onglets, écrite. */
+  /** A change: merged, sent to the other tabs, written. */
   apply(change: Change, origin: Origin, from?: Tab) {
     this.#readDisk();
     this.#merge({ ...change, elements: change.elements.filter((element) => wins(element, this.#elements.get(element.id))) }, origin, from);
     this.#write();
   }
 
-  /** Les vidéos et images de media/, même retirées du dessin : Ctrl+Z peut les remettre. */
+  /** The videos and images of media/, even removed from the drawing: Ctrl+Z can put them back. */
   media() {
     this.#readDisk();
     return new Set([...this.#elements.values()].map(({ fileId }) => fileId).filter(isFile));
   }
 
-  /** Efface le fichier. Les onglets ouverts quittent la scène, sinon ils la réécriraient. */
+  /** Deletes the file. The open tabs leave the scene, otherwise they would write it again. */
   delete() {
     rmSync(this.#path, { force: true });
     for (const tab of this.#tabs) tab("deleted", null);
@@ -103,7 +103,7 @@ export class Scene {
     }
   };
 
-  /** Transforme ce qu'un autre outil a écrit en éléments plus récents que les nôtres. */
+  /** Turns what another tool wrote into elements newer than ours. */
   #readDisk() {
     const text = existsSync(this.#path) ? readFileSync(this.#path, "utf8") : undefined;
     if (text === undefined || text === this.#text) return;
@@ -111,9 +111,9 @@ export class Scene {
     try {
       file = Change.parse(JSON.parse(text));
     } catch {
-      this.#text = undefined; // le fichier réparé sera relu, même s'il est identique à l'ancien
-      // Sans cet arrêt, la prochaine sauvegarde écraserait un fichier en cours de correction.
-      throw new Error(`${basename(this.#path)} n'est pas une scène Excalidraw valide. Corrige le fichier ou supprime-le : rien n'est enregistré en attendant.`);
+      this.#text = undefined; // the repaired file will be read again, even if it is identical to the old one
+      // Without this stop, the next save would overwrite a file that is being fixed.
+      throw new Error(`${basename(this.#path)} is not a valid Excalidraw scene. Fix the file or delete it: nothing is saved in the meantime.`);
     }
     const onDisk = new Set(file.elements.map((element) => element.id));
     const changed = file.elements.flatMap((element) => {
@@ -138,7 +138,7 @@ export class Scene {
 
   #ordered() {
     const elements = [...this.#elements.values()];
-    // Un élément écrit à la main n'a pas d'index : on garde alors l'ordre du fichier, et l'éditeur attribue l'index.
+    // An element written by hand has no index: the order of the file is kept, and the editor assigns the index.
     if (!elements.every((element) => element.index)) return elements;
     return elements.sort((a, b) => (a.index! < b.index! || (a.index === b.index && a.id < b.id) ? -1 : 1));
   }
@@ -147,7 +147,7 @@ export class Scene {
     return this.#ordered().filter((element) => !element.isDeleted);
   }
 
-  /** Ni élément supprimé, ni image qui ne sert plus. */
+  /** No deleted element, no image that is no longer used. */
   #content() {
     const elements = this.#present();
     const used = new Set(elements.map((element) => element.fileId));
@@ -155,11 +155,11 @@ export class Scene {
   }
 
   #write() {
-    const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excali-motion", ...this.#content() }, null, 2);
+    const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excalimotion", ...this.#content() }, null, 2);
     if (text === this.#text) return;
     const added = text.length - (this.#text?.length ?? 0);
-    if (added > 0) takeRoom(added); // même sans place, un dessin qui diminue est enregistré
-    // Écrire à côté puis renommer : le fichier n'est jamais à moitié écrit.
+    if (added > 0) takeRoom(added); // even with no space left, a drawing that shrinks is saved
+    // Write next to it, then rename: the file is never half written.
     writeFileSync(`${this.#path}.tmp`, text);
     renameSync(`${this.#path}.tmp`, this.#path);
     this.#text = text;
@@ -168,9 +168,9 @@ export class Scene {
 
 const scenes = new Map<string, Scene>();
 const pathOf = (folder: string, name: string) => join(folder, `${name}.excalidraw`);
-const idOf = (path: string) => path.toLowerCase(); // sous Windows, « LLM » et « llm » sont le même fichier
+const idOf = (path: string) => path.toLowerCase(); // on Windows, "LLM" and "llm" are the same file
 
-/** La scène d'un espace, la même pour tous ceux qui l'ouvrent. Le nom est déjà vérifié par validName. */
+/** The scene of a space, the same for everyone who opens it. The name is already checked by validName. */
 export function sceneIn(folder: string, name: string) {
   const path = pathOf(folder, name);
   const id = idOf(path);
@@ -178,17 +178,17 @@ export function sceneIn(folder: string, name: string) {
   return scenes.get(id)!;
 }
 
-/** Les fichiers que cette scène est seule à montrer. */
+/** The files that only this scene shows. */
 function ownMedia(folder: string, name: string) {
   try {
     const others = listScenes(folder).filter((other) => other !== name).map((other) => sceneIn(folder, other).media());
     return [...sceneIn(folder, name).media()].filter((file) => !others.some((media) => media.has(file)));
   } catch {
-    return []; // une scène illisible les montre peut-être
+    return []; // an unreadable scene may show them
   }
 }
 
-/** Une nouvelle scène du même nom sera vide : l'ancienne sort aussi de la mémoire. */
+/** A new scene with the same name will be empty: the old one also leaves the memory. */
 export function deleteScene(folder: string, name: string) {
   const media = ownMedia(folder, name);
   sceneIn(folder, name).delete();

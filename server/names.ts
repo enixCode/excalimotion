@@ -1,10 +1,10 @@
-// Le nom d'une scène devient un nom de fichier : ni point, ni barre oblique. Utilisé par le serveur et par la page.
+// The name of a scene becomes a file name: no dot, no slash. Used by the server and by the page.
 export const validName = (name: string) => /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,80}$/u.test(name);
-export const NAME_RULE = "Un nom de scène contient des lettres, des chiffres, des espaces, - ou _.";
+export const NAME_RULE = "A scene name contains letters, digits, spaces, - or _.";
 
-/** Les fichiers acceptés : type, puis extension. Pas de SVG : il peut contenir du code. */
+/** The accepted files: type, then extension. No SVG: it can contain code. */
 export const FILES = new Map([["video/mp4", "mp4"], ["video/webm", "webm"], ["image/gif", "gif"], ["image/png", "png"], ["image/jpeg", "jpg"], ["image/webp", "webp"]]);
-/** Le nom d'un fichier envoyé : l'empreinte de son contenu. Une image ordinaire d'Excalidraw n'a pas d'extension. */
+/** The name of an uploaded file: the hash of its content. A plain Excalidraw image has no extension. */
 export const isFile = (name?: string | null): name is string => /^[0-9a-f]{16}\.(mp4|webm|gif|png|jpg|webp)$/.test(name ?? "");
-/** Un fichier qui bouge. */
+/** A file that moves. */
 export const isFilm = (name?: string | null): name is string => isFile(name) && /(mp4|webm|gif)$/.test(name);

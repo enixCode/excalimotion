@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-/** Le mot de passe de l'app. Il est demandé une fois par navigateur, puis tous les 30 jours. */
+/** The password of the app. It is asked once per browser, then every 30 days. */
 export function Login() {
   const [problem, setProblem] = useState("");
 
@@ -10,16 +10,16 @@ export function Login() {
     const response = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => undefined);
     if (response?.ok) location.reload();
     else if (response?.status === 401) setProblem(await response.text());
-    else setProblem(response?.status === 429 ? "Trop d'essais. Attends une minute, puis recommence." : "Le serveur ne répond pas. Recommence dans un instant.");
+    else setProblem(response?.status === 429 ? "Too many tries. Wait one minute, then try again." : "The server does not respond. Try again in a moment.");
   }
 
   return (
     <form className="page" onSubmit={open}>
       <label>
-        Mot de passe
+        Password
         <input name="password" type="password" autoComplete="current-password" autoFocus required />
       </label>
-      <button>Ouvrir</button>
+      <button>Open</button>
       {problem && (
         <p role="alert" className="notice">
           {problem}

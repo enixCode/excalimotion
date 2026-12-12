@@ -1,6 +1,6 @@
 node_modules/
 dist/
 .env
-# Le nom d'un espace est sa clé d'accès : seule la scène de démo est versionnée.
+# The name of a space is its access key: only the demo scene is versioned.
 spaces/*
 !spaces/demo.excalidraw

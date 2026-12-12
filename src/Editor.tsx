@@ -19,19 +19,19 @@ import { Traces } from "./Traces.tsx";
 const goTo = (scene: string) => location.assign(`/edit/${encodeURIComponent(scene)}`);
 
 function newScene() {
-  const name = prompt("Nom de la nouvelle scène")?.trim();
+  const name = prompt("Name of the new scene")?.trim();
   if (!name) return;
   if (validName(name)) goTo(name);
   else alert(NAME_RULE);
 }
 
-const EFFECT_NAMES: Record<Effect, string> = { draw: "Se dessine", fade: "Fondu", flow: "Pointillés qui défilent", dot: "Point qui parcourt" };
+const EFFECT_NAMES: Record<Effect, string> = { draw: "Draw", fade: "Fade", flow: "Moving dashes", dot: "Moving dot" };
 
 type Selection = Pick<AppState, "selectedElementIds" | "stats">;
 
 function duplicated(doc: Doc, next: readonly ExcalidrawElement[], before: readonly ExcalidrawElement[]) {
   const changes = doc.duplicated(next, before);
-  // Modifiés sur place : après cet appel, Excalidraw continue de travailler sur ces mêmes objets.
+  // Changed in place: after this call, Excalidraw keeps working on these same objects.
   for (const element of next) if (changes.has(element.id)) mutateElement(element, { customData: { ...element.customData, ...changes.get(element.id) } }, false);
 }
 
@@ -63,7 +63,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
       if (!api || !video) return;
       event.preventDefault();
       event.stopPropagation();
-      api.setToast({ message: `Ajout de « ${video.name} »…`, duration: Infinity });
+      api.setToast({ message: `Adding "${video.name}"…`, duration: Infinity });
       try {
         await dropVideo(event, video, mediaUrl);
         api.setToast(null);
@@ -71,11 +71,11 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
         api.setToast({ message: (error as Error).message, closable: true, duration: 8000 });
       }
     };
-    document.addEventListener("drop", onDrop, true); // avant Excalidraw, qui refuse les vidéos
+    document.addEventListener("drop", onDrop, true); // before Excalidraw, which refuses videos
     return () => document.removeEventListener("drop", onDrop, true);
   }, [api]);
 
-  // L'annulation est celle de doc.ts : celle d'Excalidraw ne connaît pas les étapes cachées. Ses boutons et ses raccourcis restent.
+  // Undo is the one of doc.ts: the one of Excalidraw does not know the hidden steps. Its buttons and its shortcuts stay.
   useEffect(() => {
     if (!api || playing) return;
     const onKey = (event: KeyboardEvent) => {
@@ -109,7 +109,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     };
   }, [api, playing]);
 
-  // Excalidraw cache ce qui sort d'une frame. Après un changement de format, un objet peut être entièrement dehors : il reste alors visible, pour le replacer.
+  // Excalidraw hides what goes out of a frame. After a format change, an object can be entirely outside: it then stays visible, so you can put it back.
   useEffect(() => {
     if (!api) return;
     const { frameRendering } = api.getAppState();
@@ -122,7 +122,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     if (clip !== frameRendering.clip) api.updateScene({ appState: { frameRendering: { ...frameRendering, clip } } as AppState });
   }, [api, revision]);
 
-  /** Excalidraw n'enregistrerait que l'étape affichée. */
+  /** Excalidraw would save only the shown step. */
   function save() {
     doc.flush();
     const text = serializeAsJSON(doc.elements, api!.getAppState(), api!.getFiles(), "local");
@@ -138,16 +138,16 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     api?.setToast({ message, closable: true, duration: 8000 });
   }
 
-  /** undefined : la demande a échoué, et c'est dit à l'écran. */
+  /** undefined: the request failed, and the screen says so. */
   async function ask(method: "POST" | "DELETE", url: string) {
     const response = await fetch(url, { method, headers: { "content-type": "application/json" } }).catch(() => undefined);
     if (response?.ok) return response;
-    api?.setToast({ message: "Le serveur ne répond pas. Recommence dans un instant.", closable: true });
+    api?.setToast({ message: "The server does not respond. Try again in a moment.", closable: true });
   }
 
-  /** Les onglets ouverts sur la scène la quittent, celui-ci compris (sync.ts). */
+  /** The tabs open on the scene leave it, this one included (sync.ts). */
   async function remove(name: string) {
-    if (!confirm(`Supprimer la scène « ${name} » ? Son dessin, ses vidéos et son lien de lecture sont effacés pour toujours.`)) return;
+    if (!confirm(`Delete the scene "${name}"? Its drawing, its videos and its read-only link are erased for good.`)) return;
     if (await ask("DELETE", urlOf(name))) setScenes((scenes) => scenes.filter((other) => other !== name));
   }
 
@@ -155,9 +155,9 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     const response = await ask(method, `${urlOf(scene)}/share`);
     if (!response) return;
     setIsShared(method === "POST");
-    if (method === "DELETE") return api?.setToast({ message: "Partage arrêté : le lien de lecture ne marche plus.", closable: true });
+    if (method === "DELETE") return api?.setToast({ message: "Sharing stopped: the read-only link no longer works.", closable: true });
     const { token } = (await response.json()) as { token: string };
-    await copy(readingLink(token), "Lien de lecture copié. Il ouvre cette scène sans mot de passe : on peut la lire et voir le dessin, pas le modifier.");
+    await copy(readingLink(token), "Read-only link copied. It opens this scene without a password: you can play it and see the drawing, not change it.");
   }
 
   const frames = framesOf(doc.elements);
@@ -165,7 +165,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
 
   function play(api: ExcalidrawImperativeAPI) {
     doc.flush();
-    if (!active) return api.setToast({ message: "Rien à lire : dessine d'abord une frame (touche F). L'animation montre les frames l'une après l'autre.", closable: true });
+    if (!active) return api.setToast({ message: "Nothing to play: draw a frame first (key F). The animation shows the frames one after the other.", closable: true });
     setPlaying({ scene: doc.elements, files: api.getFiles(), mediaUrl, background: api.getAppState().viewBackgroundColor, start: { frame: active, step: doc.stepOfFrame(active) } });
   }
 
@@ -177,7 +177,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     setActiveId(frame.id);
   }
 
-  /** La frame où l'on travaille est celle du dernier objet choisi. */
+  /** The frame you work in is the one of the last chosen object. */
   function followSelection(appState: AppState) {
     const ids = Object.keys(appState.selectedElementIds).join();
     if (ids === selection.current) return;
@@ -186,7 +186,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     if (frameId) setActiveId(frameId);
   }
 
-  /** Entoure les objets liés à la sélection. Excalidraw efface ce réglage à chaque clic et s'en sert aussi pour ses frames. */
+  /** Outlines the objects linked to the selection. Excalidraw clears this setting at each click and also uses it for its frames. */
   function outlineTwins(api: ExcalidrawImperativeAPI, appState: AppState) {
     const ids = new Set(twinsOf(doc.chosen(appState.selectedElementIds).filter(isObject), doc.elements).map(({ id }) => id));
     const twins = api.getSceneElements().filter(({ id }) => ids.has(id));
@@ -196,18 +196,18 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     api.updateScene({ appState: { elementsToHighlight: twins.length ? twins : null } as AppState });
   }
 
-  /** Change l'étape d'arrivée, et montre cette étape si l'objet n'est pas encore là. */
+  /** Changes the arrival step, and shows this step if the object is not there yet. */
   function arrive(objects: ExcalidrawElement[], step: number) {
     doc.change(() => arriveAt(doc.scene, objects, step));
     for (const frame of frames) if (doc.stepOfFrame(frame) < step && objects.some(({ frameId }) => frameId === frame.id)) doc.show(doc.scene.get(frame.id)!, step);
   }
 
-  /** Le format des frames choisies, ou la taille d'une autre frame. */
+  /** The format of the chosen frames, or the size of another frame. */
   function frameSettings(chosen: ExcalidrawElement[]) {
     const others = frames.filter((frame) => !chosen.includes(frame));
     return (
       <div className="settings">
-        <div className="size">Taille <output>{shared(chosen.map(sizeText)) || "…"}</output></div>
+        <div className="size">Size <output>{shared(chosen.map(sizeText)) || "…"}</output></div>
         <label>
           Format
           <select
@@ -218,15 +218,15 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             }}
           >
             <option value="" hidden>…</option>
-            <option value="free" hidden>Libre</option>
+            <option value="free" hidden>Custom</option>
             {FORMATS.map(({ name, use }) => <option key={name} value={name}>{name} {use}</option>)}
           </select>
         </label>
         {others.length > 0 && (
           <label>
-            Même taille que
+            Same size as
             <select value="" onChange={({ target }) => doc.change(() => resize(doc.scene, chosen, doc.scene.get(target.value)!))}>
-              <option value="" hidden>Choisir…</option>
+              <option value="" hidden>Choose…</option>
               {others.map((frame) => <option key={frame.id} value={frame.id}>{(frame.type === "frame" && frame.name) || "Frame"}, {sizeText(frame)}</option>)}
             </select>
           </label>
@@ -235,7 +235,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     );
   }
 
-  /** « Lire », à côté de « Bibliothèque » et avec son style. Dessous, les réglages des objets choisis dans une frame, ou des frames choisies. */
+  /** "Play", next to "Library" and with its style. Below it, the settings of the objects chosen in a frame, or of the chosen frames. */
   function actions(api: ExcalidrawImperativeAPI, appState: Selection, isMobile: boolean) {
     const { scene, elements } = doc;
     const chosen = doc.chosen(appState.selectedElementIds);
@@ -245,15 +245,15 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     const linked = objects.filter((object) => twinsOf([object], elements).length);
     return (
       <div className={isMobile ? "actions mobile" : appState.stats.open ? "actions beside" : "actions"}>
-        <Button className="sidebar-trigger" onSelect={() => play(api)}>Lire</Button>
+        <Button className="sidebar-trigger" onSelect={() => play(api)}>Play</Button>
         {chosen.length > 0 && chosen.every(({ type }) => type === "frame") && frameSettings(chosen)}
         {objects.length > 0 && (
           <div className="settings">
             <label>
-              Arrive à l'étape
+              Arrives at step
               <input
                 type="number" min={1} max={99} placeholder="…"
-                aria-label="Étape où l'objet arrive"
+                aria-label="Step where the object arrives"
                 value={shared(objects.map((object) => stepOf(versionsOf(elements, object)[0])))}
                 onFocus={(event) => event.target.select()}
                 onChange={({ target }) => target.valueAsNumber >= 1 && arrive(objects, Math.min(Math.trunc(target.valueAsNumber), 99))}
@@ -261,16 +261,16 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             </label>
             {arrows.length > 0 && (
               <label>
-                Effet
+                Effect
                 <select value={shared(arrows.map(effectOf))} onChange={({ target }) => doc.change(() => setEffect(scene, arrows, target.value as Effect))}>
                   <option value="" hidden>…</option>
                   {EFFECTS.map((effect) => <option key={effect} value={effect}>{EFFECT_NAMES[effect]}</option>)}
                 </select>
               </label>
             )}
-            {changed.length > 0 && <button type="button" onClick={() => doc.change(() => changed.forEach((object) => revert(scene, object)))}>Annuler le changement</button>}
-            {canLink(objects, elements) && <button type="button" onClick={() => doc.change(() => link(scene, objects))}>Lier</button>}
-            {linked.length > 0 && <button type="button" onClick={() => doc.change(() => unlink(scene, linked))}>Délier</button>}
+            {changed.length > 0 && <button type="button" onClick={() => doc.change(() => changed.forEach((object) => revert(scene, object)))}>Undo the change</button>}
+            {canLink(objects, elements) && <button type="button" onClick={() => doc.change(() => link(scene, objects))}>Link</button>}
+            {linked.length > 0 && <button type="button" onClick={() => doc.change(() => unlink(scene, linked))}>Unlink</button>}
           </div>
         )}
       </div>
@@ -281,7 +281,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     <div className="app">
       <div className="editor">
       <Excalidraw
-        langCode="fr-FR"
+        langCode="en"
         theme={theme}
         name={scene}
         aiEnabled={false}
@@ -302,40 +302,40 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
         renderTopRightUI={(isMobile, appState) => (api ? actions(api, appState, isMobile) : null)}
       >
         <MainMenu>
-          <MainMenu.Group title="Mes scènes">
+          <MainMenu.Group title="My scenes">
             {scenes.map((name) => (
               <div key={name} className="scene">
                 <MainMenu.Item selected={name === scene} onSelect={() => goTo(name)}>
                   {name}
                 </MainMenu.Item>
-                <button type="button" aria-label={`Supprimer la scène « ${name} »`} title="Supprimer" onClick={() => remove(name)}>
+                <button type="button" aria-label={`Delete the scene "${name}"`} title="Delete" onClick={() => remove(name)}>
                   <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                 </button>
               </div>
             ))}
-            <MainMenu.Item onSelect={newScene}>Nouvelle scène…</MainMenu.Item>
+            <MainMenu.Item onSelect={newScene}>New scene…</MainMenu.Item>
           </MainMenu.Group>
           <MainMenu.Separator />
-          <MainMenu.Item onSelect={() => share("POST")}>Copier le lien de lecture</MainMenu.Item>
-          {isShared && <MainMenu.Item onSelect={() => share("DELETE")}>Arrêter le partage</MainMenu.Item>}
+          <MainMenu.Item onSelect={() => share("POST")}>Copy the read-only link</MainMenu.Item>
+          {isShared && <MainMenu.Item onSelect={() => share("DELETE")}>Stop sharing</MainMenu.Item>}
           <MainMenu.Separator />
           <MainMenu.Item
             onSelect={() =>
-              copy(accessLink(space.key), "Lien d'accès copié. Garde-le : il ouvre toutes tes scènes, et lui seul permet de les retrouver dans un autre navigateur.")
+              copy(accessLink(space.key), "Access link copied. Keep it: it opens all your scenes, and only it lets you find them again in another browser.")
             }
           >
-            Copier mon lien d'accès
+            Copy my access link
           </MainMenu.Item>
           <MainMenu.Item
             onSelect={() =>
-              copy(claudeCommand(space.key), "Commande copiée. Colle-la dans un terminal, puis relance Claude Code. Elle contient ta clé : ne la partage pas.")
+              copy(claudeCommand(space.key), "Command copied. Paste it in a terminal, then restart Claude Code. It contains your key: do not share it.")
             }
           >
-            Connecter Claude Code
+            Connect Claude Code
           </MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.LoadScene />
-          <MainMenu.Item onSelect={save} shortcut="Ctrl+S">Enregistrer dans un fichier</MainMenu.Item>
+          <MainMenu.Item onSelect={save} shortcut="Ctrl+S">Save to a file</MainMenu.Item>
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.SearchMenu />
           <MainMenu.DefaultItems.Help />

@@ -1,4 +1,4 @@
-// L'API derrière nginx : les espaces et leurs scènes. Les fichiers et la fusion sont dans scenes.ts.
+// The API behind nginx: spaces and their scenes. Files and merging are in scenes.ts.
 import { randomUUID } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -17,7 +17,7 @@ import { ROOT } from "./room.ts";
 import { closeShare, findShare, openShare, sharedScenes } from "./shares.ts";
 import { createSpace, listScenes, spaceFolder } from "./spaces.ts";
 
-/** Le mot de passe de toute l'app. Vide : elle s'ouvre sans. */
+/** The password of the whole app. Empty: it opens without one. */
 const PASSWORD = process.env.APP_PASSWORD ?? "";
 const SESSION = "session";
 const SESSION_SECONDS = 30 * 24 * 3600;
@@ -25,7 +25,7 @@ const tabs = new Map<string, Tab>();
 
 function folderOf(c: Context) {
   const folder = spaceFolder(ROOT, c.req.param("key")!);
-  if (!folder) throw new HTTPException(404, { message: "Cet espace n'existe pas." });
+  if (!folder) throw new HTTPException(404, { message: "This space does not exist." });
   return folder;
 }
 
@@ -39,39 +39,39 @@ function sceneOf(c: Context) {
 export const app = new Hono();
 
 async function receive(c: Context, folder: string, type = "") {
-  if (!FILES.has(type) || !c.req.raw.body) throw new HTTPException(415, { message: "Il faut un fichier MP4, WebM, GIF, PNG, JPEG ou WebP." });
+  if (!FILES.has(type) || !c.req.raw.body) throw new HTTPException(415, { message: "A MP4, WebM, GIF, PNG, JPEG or WebP file is required." });
   return c.text(await saveMedia(folder, type, c.req.raw.body), 201);
 }
 
-// serveStatic envoie aussi une partie de fichier à la fois : sans cela, un navigateur ne peut pas se déplacer dans une vidéo.
+// serveStatic also sends one part of a file at a time: without it, a browser cannot seek in a video.
 function sendMedia(c: Context, next: Next, folder: string, name: string) {
-  if (!isFile(name)) throw new HTTPException(404, { message: "Ce fichier n'existe pas." });
-  c.header("cache-control", "private, max-age=31536000, immutable"); // le nom change avec le contenu
-  c.header("x-content-type-options", "nosniff"); // une page web renommée en .mp4 ne s'ouvre jamais comme une page
+  if (!isFile(name)) throw new HTTPException(404, { message: "This file does not exist." });
+  c.header("cache-control", "private, max-age=31536000, immutable"); // the name changes with the content
+  c.header("x-content-type-options", "nosniff"); // a web page renamed to .mp4 never opens as a page
   return serveStatic({ root: `${folder}/media`, rewriteRequestPath: () => `/${name}` })(c, next);
 }
 
-// Un navigateur n'envoie ni JSON ni vidéo à un autre site sans sa permission, que nous ne donnons jamais.
+// A browser sends neither JSON nor video to another site without its permission, which we never give.
 app.use("*", async (c, next) => {
   const type = c.req.header("content-type") ?? "";
   if (c.req.method === "POST" && !type.startsWith("application/json") && !FILES.has(type)) {
-    throw new HTTPException(415, { message: "Le corps de la demande doit être du JSON ou un fichier accepté." });
+    throw new HTTPException(415, { message: "The request body must be JSON or an accepted file." });
   }
   await next();
 });
 
-// ---------- sans mot de passe ----------
+// ---------- without password ----------
 
 app.post("/api/login", async (c) => {
   const { password } = await c.req.json<{ password?: unknown }>();
-  if (!PASSWORD || !(await timingSafeEqual(String(password), PASSWORD))) throw new HTTPException(401, { message: "Ce mot de passe n'est pas le bon." });
+  if (!PASSWORD || !(await timingSafeEqual(String(password), PASSWORD))) throw new HTTPException(401, { message: "This password is wrong." });
   const secure = c.req.header("x-forwarded-proto") === "https";
-  // Signé avec le mot de passe : le changer ferme toutes les sessions.
+  // Signed with the password: changing it closes all sessions.
   await setSignedCookie(c, SESSION, String(Date.now() + SESSION_SECONDS * 1000), PASSWORD, { httpOnly: true, sameSite: "Lax", secure, path: "/", maxAge: SESSION_SECONDS });
   return c.body(null, 204);
 });
 
-// L'adresse donnée à Claude par upload_url. « curl -T fichier » y ajoute le nom du fichier, donc son type.
+// The address that upload_url gives to Claude. "curl -T file" adds the file name to it, so its type.
 app.put("/api/uploads/:id/:name", (c) => {
   const folder = uploadFolder(c.req.param("id"));
   if (!folder) throw new HTTPException(404, { message: "Upload address expired: call upload_url again." });
@@ -81,7 +81,7 @@ app.put("/api/uploads/:id/:name", (c) => {
 function shareOf(c: Context) {
   const share = findShare(ROOT, c.req.param("token")!);
   const folder = share && spaceFolder(ROOT, share.space);
-  if (!folder) throw new HTTPException(404, { message: "Ce partage n'existe pas." });
+  if (!folder) throw new HTTPException(404, { message: "This share does not exist." });
   return { name: share.scene, folder, content: sceneIn(folder, share.scene).content() };
 }
 
@@ -93,15 +93,15 @@ app.get("/api/shares/:token", (c) => {
 app.get("/api/shares/:token/media/:name", (c, next) => {
   const { folder, content } = shareOf(c);
   const name = c.req.param("name");
-  if (!content.elements.some(({ fileId }) => fileId === name)) throw new HTTPException(404, { message: "Ce fichier n'existe pas." });
+  if (!content.elements.some(({ fileId }) => fileId === name)) throw new HTTPException(404, { message: "This file does not exist." });
   return sendMedia(c, next, folder, name);
 });
 
-// ---------- avec le mot de passe ----------
+// ---------- with password ----------
 
 app.use("/api/*", async (c, next) => {
   const until = PASSWORD ? await getSignedCookie(c, PASSWORD, SESSION) : Infinity;
-  if (!(Number(until) > Date.now())) throw new HTTPException(401, { message: "Il faut le mot de passe : ouvre l'app dans un autre onglet pour l'entrer." });
+  if (!(Number(until) > Date.now())) throw new HTTPException(401, { message: "The password is required: open the app in another tab to enter it." });
   await next();
 });
 
@@ -144,7 +144,7 @@ app.get("/api/spaces/:key/:scene/events", (c) => {
       leave = scene.join(tab);
     } catch (error) {
       tab("problem", (error as Error).message);
-      return; // l'onglet se reconnecte tout seul quelques secondes plus tard
+      return; // the tab reconnects by itself a few seconds later
     }
     tabs.set(id, tab);
     await closed;
@@ -156,14 +156,14 @@ app.get("/api/spaces/:key/:scene/events", (c) => {
 app.post("/api/spaces/:key/:scene/changes", async (c) => {
   const scene = sceneOf(c);
   const change = Change.safeParse(await c.req.json());
-  if (!change.success) throw new HTTPException(400, { message: "Modification illisible." });
+  if (!change.success) throw new HTTPException(400, { message: "Unreadable change." });
   scene.apply(change.data, "tab", tabs.get(c.req.query("tab") ?? ""));
   return c.body(null, 204);
 });
 
 app.post("/api/jobs/:id", async (c) => {
   const answer = Answer.safeParse(await c.req.json());
-  if (!answer.success) throw new HTTPException(400, { message: "Réponse illisible." });
+  if (!answer.success) throw new HTTPException(400, { message: "Unreadable answer." });
   answerJob(c.req.param("id"), answer.data);
   return c.body(null, 204);
 });
@@ -181,4 +181,4 @@ app.onError((error, c) => {
   return c.text(error.message, 500);
 });
 
-if (import.meta.main) serve({ fetch: app.fetch, port: 3000 }, () => console.log("excali-motion : serveur prêt"));
+if (import.meta.main) serve({ fetch: app.fetch, port: 3000 }, () => console.log("excalimotion: server ready"));

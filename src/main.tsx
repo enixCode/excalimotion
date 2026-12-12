@@ -12,25 +12,25 @@ async function start() {
   const [, page, scene = ""] = location.pathname.split("/").map(decodeURIComponent);
   if (page === "open") return openAccessLink();
   if (page === "view") {
-    addEventListener("hashchange", () => location.reload()); // un autre lien collé dans le même onglet
+    addEventListener("hashchange", () => location.reload()); // another link pasted in the same tab
     const shared = await readShared(location.hash.slice(1));
-    document.title = `${shared.name}, excali-motion`;
+    document.title = `${shared.name}, excalimotion`;
     return root.render(<View {...shared} />);
   }
   if (!page) {
     const scenes = (await mySpace())?.scenes ?? [];
     return location.replace(`/edit/${encodeURIComponent(scenes.includes("demo") ? "demo" : scenes.find(validName) ?? "demo")}`);
   }
-  if (page !== "edit" || !validName(scene)) throw new Error(`Cette adresse n'ouvre aucune scène. ${NAME_RULE}`);
+  if (page !== "edit" || !validName(scene)) throw new Error(`This address opens no scene. ${NAME_RULE}`);
   const space = await mySpace();
-  document.title = `${scene}, excali-motion`;
+  document.title = `${scene}, excalimotion`;
   root.render(
     space ? (
       <Editor space={space} scene={scene} />
     ) : (
       <main className="page">
         <p role="alert" className="notice">
-          Ton espace n'existe plus sur le serveur. Si tu as un autre lien d'accès, ouvre-le. Sinon, crée un nouvel espace.
+          Your space no longer exists on the server. If you have another access link, open it. If not, create a new space.
         </p>
         <button
           onClick={() => {
@@ -38,7 +38,7 @@ async function start() {
             location.assign("/");
           }}
         >
-          Créer un nouvel espace
+          Create a new space
         </button>
       </main>
     ),

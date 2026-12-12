@@ -1,4 +1,4 @@
-// La barre du bas : une vignette par étape, frame après frame. Cliquer une vignette montre cette étape dans l'éditeur.
+// The bottom bar: one thumbnail per step, frame after frame. Clicking a thumbnail shows this step in the editor.
 import { exportToCanvas } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawFrameElement, NonDeletedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -11,15 +11,15 @@ import { type Difference, differencesAt } from "./steps.ts";
 type Elements = readonly ExcalidrawElement[];
 export const CHANGED = "#e8590c";
 const HEIGHT = 64;
-const KINDS: Record<Difference["kind"], [string, string]> = { arrives: ["arrive", "arrivent"], leaves: ["part", "partent"], moves: ["bouge", "bougent"], changes: ["change", "changent"] };
+const KINDS: Record<Difference["kind"], [string, string]> = { arrives: ["arrives", "arrive"], leaves: ["leaves", "leave"], moves: ["moves", "move"], changes: ["changes", "change"] };
 
-/** Ce qui change à une étape, en mots : « 1 arrive, 2 bougent ». */
+/** What changes at a step, in words: "1 arrives, 2 move". */
 function summary(differences: Difference[]) {
   const counts = Object.entries(KINDS).map(([kind, words]) => [differences.filter((difference) => difference.kind === kind).length, words] as const);
-  return counts.filter(([count]) => count).map(([count, [one, many]]) => `${count} ${count > 1 ? many : one}`).join(", ") || "rien ne change";
+  return counts.filter(([count]) => count).map(([count, [one, many]]) => `${count} ${count > 1 ? many : one}`).join(", ") || "nothing changes";
 }
 
-let queue = Promise.resolve(); // une vignette à la fois : l'éditeur reste fluide
+let queue = Promise.resolve(); // one thumbnail at a time: the editor stays smooth
 
 function Thumbnail({ elements, frame, differences, files, background }: { elements: Elements; frame: ExcalidrawElement; differences: Difference[]; files: () => BinaryFiles; background: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -79,7 +79,7 @@ export function Timeline({ api, doc, active, open, dark, onToggle, onShow }: { a
   const count = active ? countSteps(all, active) : 0;
   const go = (by: number) => views[index + by] && onShow(views[index + by].frame, views[index + by].step);
 
-  // La vignette choisie reste visible, et le clavier la suit.
+  // The chosen thumbnail stays visible, and the keyboard follows it.
   useEffect(() => {
     const current = list.current?.querySelector<HTMLElement>("[aria-current]");
     current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -88,31 +88,31 @@ export function Timeline({ api, doc, active, open, dark, onToggle, onShow }: { a
 
   function onKeyDown(event: KeyboardEvent) {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    // Sans cela, Excalidraw déplacerait aussi l'objet choisi, ou changerait d'outil.
+    // Without this, Excalidraw would also move the chosen object, or change tool.
     if (by || event.key === " " || event.key === "Enter") event.stopPropagation();
     if (by) go(by);
   }
 
   return (
-    <section className={dark ? "timeline dark" : "timeline"} aria-label="Étapes" onKeyDown={onKeyDown}>
+    <section className={dark ? "timeline dark" : "timeline"} aria-label="Steps" onKeyDown={onKeyDown}>
       <header>
-        <button type="button" onClick={onToggle} aria-expanded={open} aria-label="Étapes" title={open ? "Replier les vignettes" : "Ouvrir les vignettes"}>
+        <button type="button" onClick={onToggle} aria-expanded={open} aria-label="Steps" title={open ? "Collapse the thumbnails" : "Open the thumbnails"}>
           <Chevron turn={open ? 90 : -90} />
-          <span className="wide">Étapes</span>
+          <span className="wide">Steps</span>
         </button>
         {active ? (
           <>
             <output title={active.type === "frame" ? (active.name ?? "Frame") : ""}>
               <span className="wide">{(active.type === "frame" && active.name) || "Frame"}</span>
-              <span className="wide">,&nbsp;</span>étape {step} sur {count}
+              <span className="wide">,&nbsp;</span>step {step} of {count}
             </output>
-            <button type="button" className="icon" onClick={() => go(-1)} disabled={index <= 0} aria-label="Étape précédente" title="Étape précédente"><Chevron turn={180} /></button>
-            <button type="button" className="icon" onClick={() => go(1)} disabled={index === views.length - 1} aria-label="Étape suivante" title="Étape suivante"><Chevron turn={0} /></button>
-            <button type="button" className="add" onClick={() => doc.insertStep(active, step!)} title="Ajouter une étape après celle-ci. Elle garde tout ce qui est affiché.">Ajouter<span className="wide"> une étape</span></button>
-            <button type="button" onClick={() => doc.deleteStep(active, step!)} disabled={count < 2} title="Supprimer cette étape. Les suivantes gardent leur dessin.">Supprimer<span className="wide"> l'étape</span></button>
+            <button type="button" className="icon" onClick={() => go(-1)} disabled={index <= 0} aria-label="Previous step" title="Previous step"><Chevron turn={180} /></button>
+            <button type="button" className="icon" onClick={() => go(1)} disabled={index === views.length - 1} aria-label="Next step" title="Next step"><Chevron turn={0} /></button>
+            <button type="button" className="add" onClick={() => doc.insertStep(active, step!)} title="Add a step after this one. It keeps everything that is shown.">Add<span className="wide"> a step</span></button>
+            <button type="button" onClick={() => doc.deleteStep(active, step!)} disabled={count < 2} title="Delete this step. The next ones keep their drawing.">Delete<span className="wide"> the step</span></button>
           </>
         ) : (
-          <span className="empty">Dessine une frame (touche F) : ses étapes s'affichent ici.</span>
+          <span className="empty">Draw a frame (key F): its steps show here.</span>
         )}
       </header>
       {open && active && (
@@ -125,7 +125,7 @@ export function Timeline({ api, doc, active, open, dark, onToggle, onShow }: { a
                   const differences = differencesAt(all, frame.id, at);
                   const shown = new Set(doc.objectsAt(frame, at).map(({ id }) => id));
                   const current = frame === active && at === step;
-                  const label = `Étape ${at} : ${at === 1 ? "départ" : summary(differences)}`;
+                  const label = `Step ${at}: ${at === 1 ? "start" : summary(differences)}`;
                   return (
                     <button key={at} type="button" aria-current={current ? "step" : undefined} data-shown={(countSteps(all, frame) > 1 && at === doc.stepOfFrame(frame)) || undefined} tabIndex={current ? 0 : -1} aria-label={label} title={label} onClick={() => onShow(frame, at)}>
                       <Thumbnail

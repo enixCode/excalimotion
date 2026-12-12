@@ -1,20 +1,20 @@
-// Le format court que Claude lit : un élément par ligne, texte inclus, position relative à sa frame. Utilisé par le serveur et par la page.
+// The short format that Claude reads: one element per line, text included, position relative to its frame. Used by the server and by the page.
 import { isFile } from "./names.ts";
 
 export type Loose = Record<string, any>;
 
-/** Comment une flèche se montre. « draw » est l'effet normal. */
+/** How an arrow shows itself. "draw" is the normal effect. */
 export const EFFECTS = ["draw", "fade", "flow", "dot"] as const;
 export type Effect = (typeof EFFECTS)[number];
 
 const round = (value: number) => Math.round(value * 10) / 10;
 const unless = <T>(value: T, usual: T) => (value === usual ? undefined : value);
 
-/** Les frames dans l'ordre de lecture : 2 avant 10. */
+/** The frames in playback order: 2 before 10. */
 export const framesOf = <T extends Loose>(elements: readonly T[]) =>
-  elements.filter((element) => element.type === "frame").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "fr", { numeric: true }));
+  elements.filter((element) => element.type === "frame").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "en", { numeric: true }));
 
-/** Une frame, par son identifiant ou par son nom. */
+/** A frame, by its id or by its name. */
 export function findFrame<T extends Loose>(elements: readonly T[], ref: string): T {
   const frames = framesOf(elements);
   const frame = frames.find((f) => f.id === ref) ?? frames.find((f) => f.name === ref);
@@ -51,17 +51,17 @@ function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loose {
   };
 }
 
-// Un mot avec une espace ou un signe égal resterait ambigu sans guillemets.
+// A word with a space or an equals sign would stay ambiguous without quotes.
 const word = (value: unknown) => (/^[^\s"=]+$/.test(String(value)) ? value : JSON.stringify(value));
 
-/** Les champs portent les mêmes noms que dans edit_scene : Claude peut les recopier. */
+/** The fields have the same names as in edit_scene: Claude can copy them. */
 function line(element: Loose, scene: ReadonlyMap<string, Loose>) {
   const { id, type, name, text = name, x, y, width, height, ...rest } = shorten(element, scene);
   const others = Object.entries(rest).flatMap(([field, value]) => (value === undefined ? [] : `${field}=${word(value)}`));
   return [word(id), type, ...(text ? [JSON.stringify(text)] : []), `${x},${y}`, `${width}x${height}`, ...others].join(" ");
 }
 
-/** Une frame avec ses éléments. Sans frame demandée : les textes de chaque frame, puis ce qui est hors des frames. */
+/** A frame with its elements. With no frame requested: the texts of each frame, then what is outside the frames. */
 export function describeScene(elements: readonly Loose[], ref?: string) {
   const scene = new Map(elements.map((element) => [element.id as string, element]));
   const inside = (frameId?: string) =>
@@ -78,7 +78,7 @@ export function describeScene(elements: readonly Loose[], ref?: string) {
   ].join("\n") || "Empty scene.";
 }
 
-/** Ce que l'éditeur a calculé et que Claude ne sait pas : une taille ajustée au texte, la place d'une nouvelle frame. */
+/** What the editor computed and Claude does not know: a size fitted to the text, the place of a new frame. */
 export function computed(sent: Loose, before: ReadonlyMap<string, Loose>, now: ReadonlyMap<string, Loose>): string[] {
   const element = now.get(sent.id), old = before.get(sent.id);
   if (!element || element.type === "arrow") return [];

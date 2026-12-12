@@ -1,4 +1,4 @@
-// Sur le dessin, ce qui change à l'étape affichée : l'ancienne place en pointillé, un contour autour de ce qui arrive, une barre sur ce qui part.
+// On the drawing, what changes at the shown step: the old place dashed, an outline around what arrives, a bar across what leaves.
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useReducer } from "react";
@@ -31,7 +31,7 @@ function Trace({ kind, object, before, all }: Difference & { all: readonly Excal
   if (!before) return null;
   if (points) return <polyline points={line(before)} {...DASHED} />;
   if (kind === "moves") {
-    // Une flèche de bord à bord : elle ne couvre pas le texte.
+    // An arrow from edge to edge: it does not cover the text.
     const [from, to] = [middle(before), middle(object)];
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const edge = ({ width, height }: ExcalidrawElement) => Math.min(width / 2 / Math.abs(dx), height / 2 / Math.abs(dy));
@@ -64,7 +64,7 @@ export function Traces({ api, doc, frame, dark }: { api: ExcalidrawImperativeAPI
 
   const { scrollX, scrollY, zoom } = api.getAppState();
   const all = doc.elements;
-  // Pendant un glisser, l'éditeur a la vraie place de l'objet.
+  // During a drag, the editor has the real place of the object.
   const live = new Map(api.getSceneElements().map((element) => [element.id, element]));
   return (
     <svg className={dark ? "traces dark" : "traces"} aria-hidden>

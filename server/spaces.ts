@@ -1,4 +1,4 @@
-// Un espace est un dossier dont le nom est un UUID aléatoire. Connaître ce nom suffit pour y entrer.
+// A space is a folder whose name is a random UUID. Knowing this name is enough to enter it.
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ export function createSpace(root: string) {
   return key;
 }
 
-/** Le dossier de l'espace, ou undefined si la clé n'existe pas. */
+/** The folder of the space, or undefined if the key does not exist. */
 export function spaceFolder(root: string, key: string) {
   const folder = join(root, key);
   return KEY.test(key) && existsSync(folder) ? folder : undefined;
@@ -25,4 +25,4 @@ export const listScenes = (folder: string) =>
   readdirSync(folder)
     .filter((file) => file.endsWith(".excalidraw"))
     .map((file) => file.slice(0, -".excalidraw".length))
-    .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));

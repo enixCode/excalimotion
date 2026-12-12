@@ -6,7 +6,7 @@ import { openStage } from "./stage.ts";
 
 export type Playing = { scene: readonly ExcalidrawElement[]; files: BinaryFiles; mediaUrl: string; background: string; start: View };
 
-/** La lecture, par-dessus l'éditeur, à partir de `start`. Elle reçoit une image de la scène et ne peut rien y écrire. */
+/** The playback, over the editor, from `start`. It receives a snapshot of the scene and cannot write anything in it. */
 export function Player({ scene, files, mediaUrl, background, start, dark, onClose }: Playing & { dark: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -18,13 +18,13 @@ export function Player({ scene, files, mediaUrl, background, start, dark, onClos
   useEffect(() => {
     dialog.current!.showModal();
     const { fit } = (opened.current = openStage(stage.current!, scene, views, files, mediaUrl, dark));
-    // L'éditeur écoute tout le clavier : sans ce filtre, une flèche déplacerait l'objet sélectionné et Suppr l'effacerait.
+    // The editor listens to the whole keyboard: without this filter, an arrow key would move the selected object and Delete would erase it.
     const onKey = (event: KeyboardEvent) => {
       event.stopPropagation();
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (event.type === "keydown" && step) go(step);
     };
-    // Un clic dans une vidéo YouTube lui donne le clavier : les flèches ne changeraient plus d'étape.
+    // A click in a YouTube video gives it the keyboard: the arrow keys would no longer change the step.
     const onBlur = () => setTimeout(() => document.activeElement instanceof HTMLIFrameElement && document.activeElement.blur());
     addEventListener("blur", onBlur);
     addEventListener("keydown", onKey, true);
@@ -41,15 +41,15 @@ export function Player({ scene, files, mediaUrl, background, start, dark, onClos
   useEffect(() => void opened.current!.show(index), [index]);
 
   return (
-    <dialog ref={dialog} className={dark ? "player dark" : "player"} style={{ background }} aria-label="Lecture" onClose={onClose}>
+    <dialog ref={dialog} className={dark ? "player dark" : "player"} style={{ background }} aria-label="Playback" onClose={onClose}>
       <div className="screen">
         <div ref={stage} className="stage" />
       </div>
       <nav>
-        <button onClick={() => go(-1)} disabled={index === 0}>Précédente</button>
+        <button onClick={() => go(-1)} disabled={index === 0}>Previous</button>
         <output>{index + 1} / {views.length}</output>
-        <button onClick={() => go(1)} disabled={index === views.length - 1}>Suivante</button>
-        <button onClick={() => dialog.current!.close()}>Fermer</button>
+        <button onClick={() => go(1)} disabled={index === views.length - 1}>Next</button>
+        <button onClick={() => dialog.current!.close()}>Close</button>
       </nav>
     </dialog>
   );

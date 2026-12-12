@@ -1,99 +1,114 @@
 # Guide
 
-## Les étapes
+## Steps
 
-Une frame contient une ou plusieurs étapes. La lecture montre toutes les étapes d'une frame, puis passe à la frame suivante. Elle ne modifie jamais ton dessin.
+A frame holds one or more steps. Playback shows all the steps of a frame, then moves to the next frame. It never changes your drawing.
 
-| Tu veux | Tu fais |
+| You want to | You do |
 |---|---|
-| Voir ou changer une étape | Clique sa vignette dans la barre du bas |
-| Voir ce qui change | Regarde l'orange : ancienne place en pointillé, contour pour ce qui arrive, barre pour ce qui part |
-| Corriger un objet à toutes les étapes | Change-le à l'étape 1. Les étapes suivantes suivent, sauf pour ce qu'elles changent déjà |
-| Remettre un objet comme à l'étape d'avant | Choisis-le, puis « Annuler le changement » en haut à droite |
-| Faire arriver un objet à une autre étape | Choisis-le, puis change « Arrive à l'étape » |
-| Animer une flèche | Choisis-la, puis « Effet » : se dessine, fondu, pointillés qui défilent, point qui parcourt |
-| Zoomer sur une partie | Dessine un rectangle qui contient le texte « caméra » : il est caché, et la vue se cadre sur lui |
-| Gagner de la place | Clique « Étapes » pour replier la barre |
+| See or change a step | Click its thumbnail in the bottom bar |
+| See what changes | Look at the orange: a dashed box for the old place, an outline for what arrives, a line through what leaves |
+| Fix an object in all steps | Change it at step 1. The next steps follow, except for what they already change |
+| Put an object back as it was at the previous step | Select it, then "Undo the change" at the top right |
+| Make an object arrive at another step | Select it, then change "Arrives at step" |
+| Animate an arrow | Select it, then "Effect": draw, fade, moving dashes, moving dot |
+| Zoom in on one part | Draw a rectangle that contains the text "camera": it is hidden, and the view zooms in on it |
+| Save space | Click "Steps" to fold the bar |
 
-## Les frames
+## Frames
 
-Les frames se lisent dans l'ordre de leurs noms : 01, 02, 03.
+Frames play in the order of their names: 01, 02, 03.
 
-| Tu veux | Tu fais |
+| You want to | You do |
 |---|---|
-| Changer toute la vue | Choisis la frame et duplique-la avec Ctrl+D, puis change la copie |
-| Choisir un format : ordinateur, téléphone, carré, projecteur | Clique le bord de la frame, puis change « Format » en haut à droite. Le dessin ne bouge pas : replace ce qui dépasse |
-| Donner à une frame la taille d'une autre | Choisis la frame, puis « Même taille que » |
-| Taper une taille exacte | Choisis la frame, puis Alt+/ : change W (largeur) et H (hauteur) |
+| Change the whole view | Select the frame and duplicate it with Ctrl+D, then change the copy |
+| Choose a format: computer, phone, square, projector | Click the edge of the frame, then change "Format" at the top right. The drawing does not move: put back inside what is now outside |
+| Give a frame the size of another | Select the frame, then "Same size as" |
+| Type an exact size | Select the frame, then Alt+/, then change W (width) and H (height) |
 
-Une frame dupliquée est une copie de l'étape affichée : un changement fait ensuite dans l'une ne passe pas dans l'autre.
+A duplicated frame is a copy of the step you are viewing: a change made later in one does not pass to the other.
 
-**D'une frame à l'autre**, un objet lié glisse, change de taille et de couleur. Un objet sans lien apparaît ou disparaît en fondu.
+**From one frame to the next**, a linked object slides, and changes size and color. An object with no link fades in or out.
 
-- Dupliquer une frame crée les liens. Dupliquer un objet seul donne un nouvel objet, sans lien.
-- **Voir un lien** : choisis un objet, ses copies liées sont entourées.
-- **Lier à la main** : choisis un objet, puis Maj+clic sur un autre, dans une autre frame, et clique « Lier ».
-- **Retirer un lien** : choisis l'objet et clique « Délier ».
+- Duplicating a frame creates the links. Duplicating a single object gives a new object, with no link.
+- **See a link**: select an object, and its linked copies are outlined.
+- **Link by hand**: select an object, then Shift+click another one, in another frame, and click "Link".
+- **Remove a link**: select the object and click "Unlink".
 
-## Les vidéos et les GIF
+## Videos and GIFs
 
-| Tu veux | Tu fais |
+| You want to | You do |
 |---|---|
-| Montrer une vidéo ou un GIF | Glisse le fichier MP4, WebM ou GIF dans la frame. Le dessin montre sa première image, et il démarre quand son étape arrive |
-| Montrer une vidéo YouTube | Copie son adresse et colle-la dans le dessin avec Ctrl+V. Elle démarre aussi quand son étape arrive |
+| Show a video or a GIF | Drag the MP4, WebM or GIF file into the frame. The drawing shows its first image, and it starts when its step arrives |
+| Show a YouTube video | Copy its address and paste it into the drawing with Ctrl+V. It also starts when its step arrives |
 
-Un fichier fait 500 Mo au plus. YouTube demande Internet, le reste non.
+A file is 500 MB at most. YouTube needs the Internet, the rest does not.
 
-## Les scènes
+## Scenes
 
-- **Rien à enregistrer** : chaque modification est sauvegardée toute seule.
-- **Avoir plusieurs scènes** : menu, puis « Nouvelle scène… ». La croix à côté d'un nom supprime la scène pour toujours.
-- **Garder une copie** : Ctrl+S télécharge la scène avec toutes ses étapes. « Ouvrir » la remet à la place du dessin.
-- **Garder tes scènes pour toi** : chaque navigateur a son propre espace, sans compte.
-- **Retrouver ton espace dans un autre navigateur** : menu, puis « Copier mon lien d'accès ». Ne donne ce lien à personne, car il permet de tout changer.
-- **Modifier une scène avec un autre outil** : l'éditeur ouvert se met à jour tout seul, et Ctrl+Z annule le changement.
+- **Nothing to save**: every change is saved by itself.
+- **Have several scenes**: menu, then "New scene…". The cross next to a name deletes the scene for good.
+- **Keep a copy**: Ctrl+S downloads the scene with all its steps. "Open" puts it back in place of the drawing.
+- **Keep your scenes private**: each browser has its own space, with no account.
+- **Find your space in another browser**: menu, then "Copy my access link". Do not give this link to anyone, because it allows every change.
+- **Change a scene with another tool**: the open editor updates by itself, and Ctrl+Z undoes the change.
 
-## Le lien de lecture
+## The read-only link
 
-- La personne qui l'ouvre n'a pas besoin de mot de passe. Elle voit tes changements quand elle recharge la page.
-- Toute personne qui reçoit le lien voit la scène, même si quelqu'un d'autre le lui a transmis.
-- « Arrêter le partage », dans le menu, coupe le lien pour tous. Un nouveau partage donne un autre lien.
-- L'app répond seulement sur ce PC : le lien ne marche pas encore sur une autre machine.
+- The person who opens it does not need a password. They see your changes when they reload the page.
+- Anyone who receives the link sees the scene, even if someone else passed it on.
+- "Stop sharing", in the menu, cuts the link for everyone. A new share gives a different link.
+- The link works only on this PC, until you [use your own domain](#use-your-own-domain).
 
 ## Claude Code
 
-- Garde la scène ouverte dans un onglet pendant que Claude travaille : c'est l'éditeur qui dessine.
-- Pour ajouter un média, donne à Claude le chemin d'une image, d'un GIF ou d'une vidéo, ou une adresse YouTube.
-- La commande de connexion contient la clé de ton espace : ne la partage pas.
+- Keep the scene open in a tab while Claude works: the editor does the drawing.
+- To add a media file, give Claude the path of an image, a GIF or a video, or a YouTube address.
+- The connect command contains the key of your space: do not share it.
 
-## Mettre un mot de passe
+## Set a password
 
-1. Dans le dossier du projet, crée un fichier `.env` avec cette ligne :
+1. In the project folder, create a `.env` file with this line:
 
 	```
-	APP_PASSWORD='ton mot de passe'
+	APP_PASSWORD='your password'
 	```
 
-2. Relance `docker compose up -d`.
+2. Run `docker compose up -d` again.
 
-Chaque navigateur le demande une fois, puis tous les 30 jours. Changer le mot de passe ferme tous les navigateurs ouverts. Les liens de lecture et Claude Code marchent sans lui.
+Each browser asks for it once, then every 30 days. Changing the password signs out every browser. Read-only links and Claude Code work without it.
 
-## Changer la limite de place
+## Change the disk limit
 
-Toutes les scènes et les vidéos réunies prennent 10 Go au plus. Pour changer cette limite, ajoute une ligne au même fichier `.env`, en Go, puis relance `docker compose up -d` :
+All scenes and videos together take 10 GB at most. To change this limit, add a line to the same `.env` file, in GB, then run `docker compose up -d` again:
 
 ```
 MAX_DISK_GB=50
 ```
 
-Supprimer une scène libère la place de ses vidéos, sauf si une autre scène les montre aussi. Retirer une vidéo du dessin ne libère rien, car Ctrl+Z peut la remettre.
+Deleting a scene frees the space of its videos, unless another scene also shows them. Removing a video from the drawing frees nothing, because Ctrl+Z can bring it back.
 
-## Dépannage
+## Use your own domain
 
-| Problème | Solution |
+You need a proxy that handles HTTPS, such as Traefik or Caddy, on the machine that runs the app.
+
+1. [Set a password](#set-a-password): anyone who finds the address can create scenes otherwise.
+2. Add your domain to the same `.env` file, then run `docker compose up -d` again:
+
+	```
+	DOMAIN=excalimotion.example.com
+	```
+
+3. Send the domain to `127.0.0.1:8095` in the settings of your proxy.
+
+Then read-only links work for everyone who can reach this address.
+
+## Troubleshooting
+
+| Problem | Solution |
 |---|---|
-| « Plus de place » | Supprime une scène, ou change la limite de place |
-| Le port 8095 est déjà pris | Remplace `8095` dans `compose.yaml`, puis relance `docker compose up -d` |
-| Sous Linux, « Le serveur ne peut pas créer ton espace » | Le serveur écrit avec l'utilisateur 1000 : `sudo chown -R 1000:1000 spaces` |
-| « Ton espace n'existe plus sur le serveur » | Le dossier `spaces/` a été vidé ou déplacé. Remets ta sauvegarde, ou crée un nouvel espace |
-| Claude demande d'ouvrir un onglet | Ouvre la scène dans ton navigateur, puis redemande |
+| "No space left" | Delete a scene, or change the disk limit |
+| Port 8095 is already in use | Replace `8095` in `compose.yaml`, then run `docker compose up -d` again |
+| On Linux, "The server cannot create your space" | The server writes as user 1000: `sudo chown -R 1000:1000 spaces` |
+| "Your space no longer exists on the server" | The `spaces/` folder was emptied or moved. Put your backup back, or create a new space |
+| Claude asks you to open a tab | Open the scene in your browser, then ask again |

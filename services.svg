@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="560" viewBox="0 0 1010 560" role="img" aria-label="excali-motion : services et échanges">
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="560" viewBox="0 0 1010 560" role="img" aria-label="excalimotion: services and exchanges">
   <style>
     text { font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; fill: #1e1e1e; }
     .title { font-size: 20px; font-weight: 700; }
@@ -20,81 +20,82 @@
   </defs>
   <rect width="1010" height="560" fill="#ffffff"/>
 
-  <text x="30" y="36" class="title">excali-motion : services et échanges</text>
-  <text x="30" y="58" class="sub">Le navigateur dessine tout. Un mot de passe ouvre l'app, un lien de lecture ouvre une seule scène. Un seul port, limité à ce PC.</text>
+  <text x="30" y="36" class="title">excalimotion: services and exchanges</text>
+  <text x="30" y="58" class="sub">The browser draws everything. A password opens the app, a read-only link opens one scene only. One port, limited to this PC.</text>
 
   <!-- Clients -->
   <rect x="30" y="96" width="210" height="60" rx="8" class="ext"/>
   <text x="135" y="121" text-anchor="middle" class="h">Claude Code</text>
-  <text x="135" y="142" text-anchor="middle" class="sub">réglé avec la clé d'espace</text>
+  <text x="135" y="142" text-anchor="middle" class="sub">set up with the space key</text>
 
   <rect x="30" y="196" width="210" height="150" rx="8" class="ext"/>
-  <text x="135" y="220" text-anchor="middle" class="h">Navigateur, 1 à n onglets</text>
-  <text x="46" y="246">Éditeur Excalidraw</text>
-  <text x="46" y="267">Lecteur animé, page de lecture</text>
-  <text x="46" y="288">Conversion des éléments</text>
-  <text x="46" y="309">Mesure du texte, images</text>
-  <text x="46" y="330">localStorage : clé d'espace</text>
+  <text x="135" y="220" text-anchor="middle" class="h">Browser, 1 to n tabs</text>
+  <text x="46" y="246">Excalidraw editor</text>
+  <text x="46" y="267">Player, read-only page</text>
+  <text x="46" y="288">Element conversion</text>
+  <text x="46" y="309">Text measuring, images</text>
+  <text x="46" y="330">localStorage: space key</text>
 
   <!-- Docker -->
   <rect x="420" y="84" width="560" height="282" rx="10" class="docker"/>
-  <text x="436" y="106" class="sub">Docker, réseau compose</text>
+  <text x="436" y="106" class="sub">Docker, compose network</text>
 
   <rect x="440" y="126" width="180" height="220" rx="8" class="box"/>
   <text x="530" y="152" text-anchor="middle" class="h">web</text>
   <text x="530" y="172" text-anchor="middle" class="code">nginx:1.30.6-alpine</text>
-  <text x="456" y="206" class="code">/      page, polices</text>
-  <text x="456" y="228" class="code">/api   relais</text>
-  <text x="456" y="250" class="code">/mcp   relais</text>
+  <text x="456" y="206" class="code">/      page, fonts</text>
+  <text x="456" y="228" class="code">/api   relay</text>
+  <text x="456" y="250" class="code">/mcp   relay</text>
+  <text x="456" y="335" class="code">env DOMAIN</text>
 
   <rect x="780" y="126" width="180" height="220" rx="8" class="box"/>
   <text x="870" y="152" text-anchor="middle" class="h">server</text>
   <text x="870" y="172" text-anchor="middle" class="code">node:26-slim</text>
-  <text x="796" y="206">Hono, SDK MCP</text>
-  <text x="796" y="228">Mot de passe, clé, liens</text>
-  <text x="796" y="250">Fusionne par élément</text>
-  <text x="796" y="272">Écrit les fichiers</text>
-  <text x="796" y="294">Prévient les onglets</text>
+  <text x="796" y="206">Hono, MCP SDK</text>
+  <text x="796" y="228">Password, key, links</text>
+  <text x="796" y="250">Merges by element</text>
+  <text x="796" y="272">Writes the files</text>
+  <text x="796" y="294">Notifies the tabs</text>
   <text x="796" y="318" class="code">env APP_PASSWORD</text>
   <text x="796" y="335" class="code">env MAX_DISK_GB</text>
 
-  <!-- Clients vers web -->
+  <!-- Clients to web -->
   <path d="M240,126 L330,126 L330,160 L438,160" class="call"/>
   <text x="250" y="118" class="lbl">MCP, :8095/mcp</text>
   <path d="M240,236 L438,236" class="call"/>
   <text x="250" y="228" class="lbl">HTTP, :8095</text>
-  <text x="250" y="254" class="lbl">page, modifications</text>
+  <text x="250" y="254" class="lbl">page, changes</text>
   <path d="M440,310 L242,310" class="live"/>
-  <text x="250" y="302" class="lbl">flux en direct (SSE)</text>
-  <text x="250" y="328" class="lbl">modifications, demandes</text>
+  <text x="250" y="302" class="lbl">live stream (SSE)</text>
+  <text x="250" y="328" class="lbl">changes, requests</text>
 
-  <!-- web et server -->
+  <!-- web and server -->
   <path d="M620,236 L778,236" class="call"/>
   <text x="632" y="228" class="lbl">HTTP, server:3000</text>
   <path d="M780,310 L622,310" class="live"/>
-  <text x="632" y="302" class="lbl">flux en direct (SSE)</text>
+  <text x="632" y="302" class="lbl">live stream (SSE)</text>
 
-  <!-- Fichiers -->
+  <!-- Files -->
   <rect x="780" y="414" width="180" height="88" rx="8" class="file"/>
   <text x="870" y="438" text-anchor="middle" class="h">spaces/</text>
-  <text x="870" y="458" text-anchor="middle" class="code">&lt;clé&gt;/*.excalidraw</text>
-  <text x="870" y="477" text-anchor="middle" class="code">&lt;clé&gt;/media/</text>
+  <text x="870" y="458" text-anchor="middle" class="code">&lt;key&gt;/*.excalidraw</text>
+  <text x="870" y="477" text-anchor="middle" class="code">&lt;key&gt;/media/</text>
   <text x="870" y="496" text-anchor="middle" class="code">shares.json</text>
   <path d="M840,346 L840,412" class="call"/>
-  <text x="832" y="394" text-anchor="end" class="lbl">écrit</text>
+  <text x="832" y="394" text-anchor="end" class="lbl">writes</text>
   <path d="M900,414 L900,348" class="call"/>
-  <text x="908" y="387" class="lbl">relit, 300 ms</text>
+  <text x="908" y="387" class="lbl">rereads, 300 ms</text>
 
   <rect x="440" y="414" width="180" height="62" rx="8" class="ext"/>
   <text x="530" y="440" text-anchor="middle" class="h">VS Code, git</text>
-  <text x="530" y="461" text-anchor="middle" class="sub">modification directe</text>
+  <text x="530" y="461" text-anchor="middle" class="sub">direct change</text>
   <path d="M620,445 L778,445" class="call"/>
-  <text x="632" y="437" class="lbl">fichier, sur ce PC</text>
+  <text x="632" y="437" class="lbl">file, on this PC</text>
 
-  <text x="30" y="440" class="sub">Dépendances externes : npm à la construction,</text>
-  <text x="30" y="460" class="sub">YouTube seulement pour lire ses vidéos.</text>
+  <text x="30" y="440" class="sub">External dependencies: npm at build time,</text>
+  <text x="30" y="460" class="sub">YouTube only to play its videos.</text>
 
-  <!-- État -->
-  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur et sa barre d'étapes, fichiers synchronisés, lecture animée, vidéos, espaces, mot de passe, lien de lecture, MCP.</text>
-  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecture dans une iframe, partage en modification, export vidéo.</text>
+  <!-- Status -->
+  <text x="30" y="518"><tspan font-weight="700">Exists:</tspan> web, server, editor and its steps bar, synced files, animated playback, videos, spaces, password, read-only link, MCP.</text>
+  <text x="30" y="540"><tspan font-weight="700">Still to write:</tspan> playback in an iframe, sharing for editing, video export.</text>
 </svg>

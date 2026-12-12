@@ -1,5 +1,5 @@
-// Un travail que seul un navigateur sait faire : mesurer un texte, dessiner une image.
-// Tous les onglets ouverts sur la scène le reçoivent, car un onglet caché peut être gelé : la première réponse gagne.
+// A job that only a browser can do: measure a text, draw an image.
+// All tabs open on the scene receive it, because a hidden tab can be frozen: the first answer wins.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Edit } from "./mcp.ts";

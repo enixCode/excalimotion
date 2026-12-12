@@ -1,24 +1,24 @@
-// Le tracé d'une flèche entre deux éléments. Excalidraw le recalcule quand on déplace un élément à la souris, mais n'offre pas cette fonction.
+// The path of an arrow between two elements. Excalidraw recomputes it when you move an element with the mouse, but does not offer this function.
 export type Point = [number, number];
 type Box = { type: string; x: number; y: number; width: number; height: number };
 
-export const GAP = 6; // espace entre la pointe et l'élément
+export const GAP = 6; // space between the tip and the element
 
 const center = (box: Box): Point => [box.x + box.width / 2, box.y + box.height / 2];
 
-/** Le point où la ligne qui va du centre vers la cible sort de l'élément, plus l'espace. */
+/** The point where the line from the center to the target leaves the element, plus the space. */
 function edge(box: Box, [targetX, targetY]: Point): Point {
   const [x, y] = center(box);
   const dx = targetX - x, dy = targetY - y;
   if (!dx && !dy) return [x, y];
   const across = Math.abs(dx) / (box.width / 2), down = Math.abs(dy) / (box.height / 2);
-  // shortcut: un élément tourné est traité comme s'il était droit, à corriger si Claude doit relier des éléments tournés.
+  // shortcut: a rotated element is treated as if it were straight, to fix if Claude must link rotated elements.
   const reach = 1 / (box.type === "ellipse" ? Math.hypot(across, down) : box.type === "diamond" ? across + down : Math.max(across, down));
   const t = reach + GAP / Math.hypot(dx, dy);
   return [x + dx * t, y + dy * t];
 }
 
-/** Attache les bouts d'une flèche à ses éléments. Les points du milieu, posés par l'utilisateur, ne bougent pas. */
+/** Attaches the ends of an arrow to its elements. The middle points, set by the user, do not move. */
 export function connect(points: Point[], start?: Box, end?: Box): Point[] {
   const [first, last] = [points[0], points.at(-1)!];
   const straight = points.length === 2;

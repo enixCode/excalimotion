@@ -24,19 +24,19 @@ beforeEach(() => {
 });
 const open = (t: { after(fn: () => void): void }) => t.after(scene.join((event, data) => messages.push({ event, data })));
 
-test("la version la plus haute de chaque élément est gardée", () => {
+test("the highest version of each element is kept", () => {
   scene.apply(change(element("1", 3, 10), element("2", 1, 10)), "tab");
   scene.apply(change(element("1", 2, 99), element("2", 2, 20)), "tab");
   assert.deepEqual(onDisk().map((e: any) => e.x), [10, 20]);
 });
 
-test("à version égale, le plus petit versionNonce gagne, quel que soit l'ordre d'arrivée", () => {
+test("at equal version, the smallest versionNonce wins, whatever the arrival order", () => {
   scene.apply(change(element("1", 2, 10, 5), element("2", 2, 10, 9)), "tab");
   scene.apply(change(element("1", 2, 99, 9), element("2", 2, 99, 5)), "tab");
   assert.deepEqual(onDisk().map((e: any) => e.x), [10, 99]);
 });
 
-test("un élément changé ou retiré dans le fichier devient plus récent que celui des onglets", (t) => {
+test("an element changed or removed in the file becomes newer than the one in the tabs", (t) => {
   scene.apply(change(element("1", 4, 10), element("2", 7, 10)), "tab");
   open(t);
   const file = JSON.parse(readFileSync(path, "utf8"));
@@ -48,7 +48,7 @@ test("un élément changé ou retiré dans le fichier devient plus récent que c
   assert.deepEqual(elements.map((e: any) => [e.id, e.version, e.isDeleted, e.x]), [["1", 5, false, 50], ["2", 8, true, 10]]);
 });
 
-test("l'onglet qui envoie une modification ne la reçoit pas en retour, les autres si", (t) => {
+test("the tab that sends a change does not receive it back, the others do", (t) => {
   const own: string[] = [];
   const tab = (event: string) => void own.push(event);
   t.after(scene.join(tab));
@@ -58,17 +58,17 @@ test("l'onglet qui envoie une modification ne la reçoit pas en retour, les autr
   assert.deepEqual(messages.map((m) => m.event), ["scene", "change"]);
 });
 
-test("une scène supprimée prévient ses onglets, et une nouvelle scène du même nom est vide", (t) => {
+test("a deleted scene notifies its tabs, and a new scene with the same name is empty", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "space-"));
   for (const name of ["llm", "agents"]) sceneIn(folder, name).apply(change(element("1", 1, 10)), "tab");
   t.after(sceneIn(folder, "llm").join((event) => messages.push({ event, data: null })));
   deleteScene(folder, "llm");
   assert.deepEqual([listScenes(folder), messages.map((m) => m.event)], [["agents"], ["scene", "deleted"]]);
   assert.deepEqual([sceneIn(folder, "llm").read().length, sceneIn(folder, "agents").read().length], [0, 1]);
-  deleteScene(folder, "jamais enregistrée");
+  deleteScene(folder, "never saved");
 });
 
-test("supprimer une scène efface ses vidéos, sauf celles d'une autre scène", () => {
+test("deleting a scene deletes its videos, except those of another scene", () => {
   const folder = mkdtempSync(join(tmpdir(), "space-"));
   const [own, removed, both] = ["1", "2", "3"].map((n) => `${n.repeat(16)}.mp4`);
   mkdirSync(join(folder, "media"));
@@ -76,16 +76,16 @@ test("supprimer une scène efface ses vidéos, sauf celles d'une autre scène", 
   const film = (id: string, fileId: string, more = {}) => ({ ...element(id, 1, 10), fileId, ...more });
   sceneIn(folder, "llm").apply(change(film("1", own), film("2", removed, { isDeleted: true }), film("3", both)), "tab");
   sceneIn(folder, "agents").apply(change(film("1", both, { isDeleted: true })), "tab");
-  writeFileSync(join(folder, "cassée.excalidraw"), "{ en cours");
-  sceneIn(folder, "vide").apply(change(film("1", own)), "tab");
-  deleteScene(folder, "vide");
-  assert.equal(readdirSync(join(folder, "media")).length, 3, "une scène illisible les montre peut-être");
-  deleteScene(folder, "cassée");
+  writeFileSync(join(folder, "broken.excalidraw"), "{ in progress");
+  sceneIn(folder, "empty").apply(change(film("1", own)), "tab");
+  deleteScene(folder, "empty");
+  assert.equal(readdirSync(join(folder, "media")).length, 3, "an unreadable scene may show them");
+  deleteScene(folder, "broken");
   deleteScene(folder, "llm");
   assert.deepEqual(readdirSync(join(folder, "media")), [both]);
 });
 
-test("la limite de place arrête un envoi, pas un dessin qui diminue", async () => {
+test("the size limit stops an upload, not a drawing that shrinks", async () => {
   const root = mkdtempSync(join(tmpdir(), "room-"));
   const run = (max: string) => spawnSync(process.execPath, ["--input-type=module", "-e", `
     import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -106,22 +106,22 @@ test("la limite de place arrête un envoi, pas un dessin qui diminue", async () 
     await attempt(() => saveMedia("spaces/a", "video/webm", film(6)));
     console.log(said.join());
   `], { cwd: root, env: { ...process.env, MAX_DISK_GB: max }, encoding: "utf8" });
-  assert.equal(run("0.00001").stdout.trim(), "ok,ok,507,1,507,ok,ok", "10 Ko en tout");
-  assert.match(run("10Go").stderr, /MAX_DISK_GB doit être un nombre/);
+  assert.equal(run("0.00001").stdout.trim(), "ok,ok,507,1,507,ok,ok", "10 KB in total");
+  assert.match(run("10GB").stderr, /MAX_DISK_GB must be a number/);
 });
 
-test("un fichier illisible n'est jamais écrasé", () => {
+test("an unreadable file is never overwritten", () => {
   scene.apply(change(element("1", 1, 10)), "tab");
-  writeFileSync(path, "{ en cours");
-  assert.throws(() => scene.apply(change(element("1", 2, 20)), "tab"), /n'est pas une scène/);
-  assert.equal(readFileSync(path, "utf8"), "{ en cours");
+  writeFileSync(path, "{ in progress");
+  assert.throws(() => scene.apply(change(element("1", 2, 20)), "tab"), /is not a valid Excalidraw scene/);
+  assert.equal(readFileSync(path, "utf8"), "{ in progress");
 });
 
-test("un fichier réparé avec son ancien contenu prévient les onglets", (t) => {
+test("a file repaired with its old content notifies the tabs", (t) => {
   scene.apply(change(element("1", 1, 10)), "tab");
   open(t);
   const before = readFileSync(path, "utf8");
-  writeFileSync(path, "{ en cours");
+  writeFileSync(path, "{ in progress");
   assert.throws(() => scene.apply(change(), "tab"));
   writeFileSync(path, before);
   scene.apply(change(), "tab");
@@ -129,7 +129,7 @@ test("un fichier réparé avec son ancien contenu prévient les onglets", (t) =>
   assert.equal(messages.find((m) => m.event === "change")!.data.origin, "tool");
 });
 
-test("une clé ouvre seulement son espace", () => {
+test("a key opens only its space", () => {
   const root = mkdtempSync(join(tmpdir(), "root-"));
   writeFileSync(join(root, "demo.excalidraw"), "{}");
   const key = createSpace(root);
@@ -138,28 +138,28 @@ test("une clé ouvre seulement son espace", () => {
   for (const wrong of ["", ".", "..", "demo.excalidraw", "00000000-0000-4000-8000-000000000000"]) assert.equal(spaceFolder(root, wrong), undefined);
 });
 
-test("un nom de scène ne sort jamais de son dossier", () => {
+test("a scene name never leaves its folder", () => {
   for (const name of ["llm", "Cours 3 été", "a_b-c"]) assert.ok(validName(name), name);
   for (const name of ["", "../x", "a/b", "a\\b", ".x", "a.b", " x"]) assert.ok(!validName(name), name);
 });
 
-test("une vidéo garde le même nom pour le même contenu, et un envoi coupé ne laisse rien", async () => {
+test("a video keeps the same name for the same content, and a cut upload leaves nothing", async () => {
   const folder = mkdtempSync(join(tmpdir(), "space-"));
   async function* film(cut = false) {
-    yield Buffer.from("début ");
-    if (cut) throw new Error("coupé");
-    yield Buffer.from("fin");
+    yield Buffer.from("start ");
+    if (cut) throw new Error("cut");
+    yield Buffer.from("end");
   }
   const name = await saveMedia(folder, "video/mp4", film());
   assert.ok(isFile(name) && name.endsWith(".mp4"));
   assert.equal(await saveMedia(folder, "video/mp4", film()), name);
-  assert.equal(readFileSync(join(folder, "media", name), "utf8"), "début fin");
-  await assert.rejects(saveMedia(folder, "video/mp4", film(true)), /coupé/);
+  assert.equal(readFileSync(join(folder, "media", name), "utf8"), "start end");
+  await assert.rejects(saveMedia(folder, "video/mp4", film(true)), /cut/);
   assert.deepEqual(readdirSync(join(folder, "media")), [name]);
   for (const wrong of ["", "../demo.excalidraw", `../${name}`, name.slice(0, 16), name.replace("mp4", "html")]) assert.ok(!isFile(wrong), wrong);
 });
 
-test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude", async () => {
+test("the password closes everything, except the read-only links and the key of Claude", async () => {
   const root = mkdtempSync(join(tmpdir(), "app-"));
   mkdirSync(join(root, "spaces"));
   const drawing = { type: "excalidraw", elements: [element("1", 1, 10), { ...element("2", 1, 10), fileId: "0123456789abcdef.mp4" }] };
@@ -169,7 +169,7 @@ test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude
   for (const name of ["0123456789abcdef.mp4", "aaaaaaaaaaaaaaaa.mp4"]) writeFileSync(join(root, "spaces", key, "media", name), "film");
   const here = process.cwd();
   process.chdir(root);
-  process.env.APP_PASSWORD = "secret d'essai";
+  process.env.APP_PASSWORD = "test secret";
   const { app } = await import("../server/main.ts");
   const json = { "content-type": "application/json" };
   const ask = async (url: string, method = "GET", headers: Record<string, string> = {}, body?: string) => app.request(url, { method, headers: { ...json, ...headers }, body });
@@ -177,36 +177,36 @@ test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude
 
   const locked = [["/api/spaces", "POST"], [`/api/spaces/${key}`], [`/api/spaces/${key}/demo/events`], [`/api/spaces/${key}/demo/changes`, "POST"], [`/api/spaces/${key}/demo/share`, "POST"], [`/api/spaces/${key}/demo/share`, "DELETE"], [`/api/spaces/${key}/demo`, "DELETE"], [`/api/spaces/${key}/media/0123456789abcdef.mp4`], ["/api/jobs/x", "POST"], ["/api/autre"]];
   for (const [url, method] of locked) assert.equal((await ask(url, method)).status, 401, url);
-  for (const wrong of ["", "secret", undefined, null, ["secret d'essai", 1]]) assert.equal((await login(wrong)).status, 401);
-  assert.equal((await ask(`/api/spaces/${key}`, "GET", { cookie: `session=${Date.now() + 1e9}.faux` })).status, 401, "une session inventée");
-  assert.equal((await ask("/mcp", "POST", { authorization: "Bearer faux" })).status, 401);
-  assert.notEqual((await ask("/mcp", "POST", { authorization: `Bearer ${key}` }, "{}")).status, 401, "Claude entre avec sa clé");
+  for (const wrong of ["", "secret", undefined, null, ["test secret", 1]]) assert.equal((await login(wrong)).status, 401);
+  assert.equal((await ask(`/api/spaces/${key}`, "GET", { cookie: `session=${Date.now() + 1e9}.fake` })).status, 401, "a forged session");
+  assert.equal((await ask("/mcp", "POST", { authorization: "Bearer wrong" })).status, 401);
+  assert.notEqual((await ask("/mcp", "POST", { authorization: `Bearer ${key}` }, "{}")).status, 401, "Claude gets in with its key");
 
-  const opened = await login("secret d'essai");
+  const opened = await login("test secret");
   assert.match(opened.headers.get("set-cookie")!, /HttpOnly; SameSite=Lax/);
   const cookie = opened.headers.get("set-cookie")!.split(";")[0];
   assert.deepEqual(await (await ask(`/api/spaces/${key}`, "GET", { cookie })).json(), { scenes: ["demo"], shared: [] });
 
   const share = async () => ((await (await ask(`/api/spaces/${key}/demo/share`, "POST", { cookie })).json()) as { token: string }).token;
   const token = await share();
-  assert.equal(await share(), token, "le même lien tant que le partage dure");
+  assert.equal(await share(), token, "the same link while the share lasts");
   const answer = await (await ask(`/api/shares/${token}`)).text();
   assert.deepEqual(JSON.parse(answer).elements.map((e: any) => e.id), ["1", "2"]);
-  assert.ok(!answer.includes(key), "la clé de l'espace n'est pas dans le lien");
+  assert.ok(!answer.includes(key), "the space key is not in the link");
   assert.equal(await (await ask(`/api/shares/${token}/media/0123456789abcdef.mp4`)).text(), "film");
-  assert.equal((await ask(`/api/shares/${token}/media/aaaaaaaaaaaaaaaa.mp4`)).status, 404, "un fichier d'une autre scène");
-  for (const wrong of [key, "__proto__", "faux"]) assert.equal((await ask(`/api/shares/${wrong}`)).status, 404, wrong);
-  assert.equal((await ask(`/api/spaces/${token}`, "GET", { cookie })).status, 404, "un jeton n'ouvre pas d'espace");
+  assert.equal((await ask(`/api/shares/${token}/media/aaaaaaaaaaaaaaaa.mp4`)).status, 404, "a file of another scene");
+  for (const wrong of [key, "__proto__", "unknown"]) assert.equal((await ask(`/api/shares/${wrong}`)).status, 404, wrong);
+  assert.equal((await ask(`/api/spaces/${token}`, "GET", { cookie })).status, 404, "a token does not open a space");
 
   assert.equal((await ask(`/api/spaces/${key}/demo/share`, "DELETE", { cookie })).status, 204);
-  assert.equal((await ask(`/api/shares/${token}`)).status, 404, "partage arrêté");
+  assert.equal((await ask(`/api/shares/${token}`)).status, 404, "share stopped");
   const last = await share();
   assert.notEqual(last, token);
 
   assert.equal((await ask(`/api/spaces/${key}/${encodeURIComponent("../demo")}`, "DELETE", { cookie })).status, 400);
   assert.equal((await ask(`/api/spaces/${key}/demo`, "DELETE", { cookie })).status, 204);
-  assert.equal((await ask(`/api/shares/${last}`)).status, 404, "le lien d'une scène supprimée");
+  assert.equal((await ask(`/api/shares/${last}`)).status, 404, "the link of a deleted scene");
   assert.deepEqual(await (await ask(`/api/spaces/${key}`, "GET", { cookie })).json(), { scenes: [], shared: [] });
-  assert.ok(existsSync(join(root, "spaces/demo.excalidraw")), "le modèle des nouveaux espaces reste");
+  assert.ok(existsSync(join(root, "spaces/demo.excalidraw")), "the template of new spaces stays");
   process.chdir(here);
 });
