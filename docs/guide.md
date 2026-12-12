@@ -88,14 +88,21 @@ A file is 500 MB at most. YouTube needs the Internet, the rest does not.
 
 ## Record a video
 
-1. Click "Play" and go to the step where the video must start.
-2. Click "Record a video" and accept to share this tab, with its sound. Wait until "Starting…" becomes "Stop and save".
-3. Go forward with the arrow keys, at your own pace.
-4. Click "Stop and save": the MP4 file is downloaded.
+1. Click "Play", then "Record a video", and accept to share this tab, with its sound.
+2. Keep this tab on screen. The scene plays alone, from the first step to the last, with 2 seconds to read each step.
+3. The MP4 file is downloaded at the end.
 
+- The video ends on the first step, as it started: played in a loop, it has no jump.
+- To set the pace yourself, press an arrow key once "Starting…" has become "Stop and save". Then go forward with the arrow keys, and click "Stop and save" at the end. A YouTube video needs it too.
 - The video contains only the drawing, in the format of the frame, in 1080p if the window is big enough.
 - You need Chrome or Edge on a computer. The button does not show in another browser.
 - Close heavy programs first: a busy computer loses images.
+
+## Put a scene in PowerPoint
+
+1. [Record a video](#record-a-video) of the scene.
+2. In PowerPoint: Insert, Video, This Device, then choose the file.
+3. In the Playback tab: Start "Automatically", and tick "Loop until Stopped".
 
 ## Connect an AI
 

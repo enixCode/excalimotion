@@ -186,6 +186,15 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     return films.get(id)!;
   }
 
+  function start(film: Film) {
+    if (film instanceof HTMLVideoElement) ends.set(film, play(film));
+    if (film instanceof HTMLIFrameElement) ends.set(film, new Promise(() => {})); // YouTube does not say when it ends
+  }
+  /** Starts again the videos on screen. */
+  const replay = () => shown.forEach(({ film }) => film && start(film));
+  /** Answers at the end of the videos on screen. */
+  const played = () => Promise.all([...shown.values()].map(({ film }) => film && ends.get(film)));
+
   /** Puts the film in the frame of its piece, and starts it if the object has just arrived. */
   function project({ film, node, bounds: [left, top], object }: Drawn, before?: Drawn) {
     if (!film) return;
@@ -197,9 +206,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       borderRadius: roundness ? `${Math.min(32, width / 4, height / 4)}px` : "0",
     });
     insert(node, film);
-    if (before?.film === film) return;
-    if (film instanceof HTMLVideoElement) ends.set(film, play(film));
-    if (film instanceof HTMLIFrameElement) ends.set(film, new Promise(() => {})); // YouTube does not say when it ends
+    if (before?.film !== film) start(film);
   }
 
   async function draw(piece: Piece, frame: ExcalidrawElement) {
@@ -250,7 +257,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     fit();
   }
 
-  /** Answers when the step is over: its animations, then its videos. */
+  /** Answers at the end of the animations. */
   async function show(index: number) {
     const turn = ++last;
     const { frame } = views[index];
@@ -272,7 +279,6 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     const finish = async () => {
       await Promise.allSettled(passing().map((animation) => animation.finished));
       if (turn === last && views[index + 1]) void drawingOf(views[index + 1]); // in advance
-      await Promise.all(pieces.map(({ film }) => film && ends.get(film)));
     };
     if (first) return finish();
     const effects = effectsOf(timingIn(frame));
@@ -303,5 +309,5 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     return finish();
   }
 
-  return { show, fit, film };
+  return { show, fit, film, replay, played };
 }

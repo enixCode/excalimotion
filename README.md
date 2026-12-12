@@ -17,7 +17,7 @@ Draw in Excalidraw, add steps, click "Play": your diagram is animated. For a cou
 - **Videos, GIFs and YouTube** inside the drawing, which start at their step.
 - **One HTML file for your website**: it plays the animation in a loop, without the app and without a server.
 - **A read-only link** to show a scene that nobody else can change.
-- **A video file** of the animation, ready for your editing software.
+- **A video file** of the animation, for PowerPoint, Google Slides or your editing software.
 - **Claude, Codex or another AI that supports MCP**, can draw and animate for you while you watch.
 - **Your drawings stay on your PC**: no account, no online service.
 
@@ -59,7 +59,7 @@ Speed, sizes, zoom, links between two frames, videos: everything is in the [guid
 | Show a scene to someone | Menu, then "Copy the read-only link". They see the presentation, then the drawing, without a password, and cannot change anything |
 | Put it in your website | Menu, then "Download for a website". Put the file next to your page, and paste the copied code in the HTML of your page |
 | Show the latest version of a scene in a page | Menu, then "Copy the embed code", and paste it in the HTML of your page. The app must stay on, at an address that your visitors can reach |
-| Get a video | "Play", then "Record a video". Go forward at your own pace, then "Stop and save" |
+| Put it in PowerPoint, Google Slides or your editing software | "Play", then "Record a video". The scene plays alone, then the MP4 file is downloaded |
 
 "Stop sharing", in the menu, cuts the link and the embedded pages.
 

@@ -1,4 +1,4 @@
-// Films the playback as it runs: the browser captures this tab, cut to the drawing, with the sound of the videos. The user sets the pace.
+// Films the playback as it runs: the browser captures this tab, cut to the drawing, with the sound of the videos.
 declare global {
   var CropTarget: { fromElement(element: Element): Promise<object> } | undefined; // Chrome and Edge, on a computer
 }
@@ -17,6 +17,12 @@ const film = (stream: MediaStream, mimeType: string, wakeUp = false) =>
     recorder.onstop = () => done(parts);
     recorder.start(wakeUp ? 100 : undefined);
   });
+
+/** Chrome ends an MP4 with an index (mfra) that PowerPoint takes for the duration: the last second would be cut. */
+async function withoutIndex(film: Blob) {
+  const size = new DataView(await film.slice(-4).arrayBuffer()).getUint32(0);
+  return (await film.slice(-size + 4, -size + 8).text()) === "mfra" ? film.slice(0, -size) : film;
+}
 
 /** Asks to share the tab, then films `screen`. Returns how to stop, or undefined if the user refused. `onEnd` receives the file, also when the user stops the sharing. */
 export async function record(screen: HTMLElement, name: string, onStart: () => void, onEnd: (file?: File) => void) {
@@ -47,7 +53,7 @@ export async function record(screen: HTMLElement, name: string, onStart: () => v
     let file: File | undefined;
     if (picture.readyState === "live") {
       onStart();
-      file = new File(await film(stream, type), `${name}.${type.match(/mp4|webm/)}`, { type });
+      file = new File([await withoutIndex(new Blob(await film(stream, type)))], `${name}.${type.match(/mp4|webm/)}`, { type });
     }
     pixel.remove();
     onEnd(file);

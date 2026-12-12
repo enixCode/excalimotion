@@ -242,10 +242,11 @@ A link between two frames is never guessed, neither from the text nor from the p
 |---|---|
 | The first encoder of a tab starts in about 5 s and loses the images meanwhile | A first film is thrown away. The button shows "Starting…" |
 | A still tab is filmed at a few images per second, and the start of an animation is lost | A pixel that always changes keeps the capture at 60 |
+| PowerPoint cuts the last second: it takes the final index of the file (`mfra`) for the duration | `record.ts` removes this index |
 | The size of the video is the one of the window | The capture asks for 1080p, and Chrome draws the page up to twice finer |
 
 - **Measured** at 1920 × 1080: 60 images per second, and about 50 on a busy computer.
-- **Limits**: Chrome and Edge on a computer only. The recording runs in real time, at the pace of the user.
+- **Limits**: Chrome and Edge on a computer only. The recording runs in real time, for one whole turn of the scene.
 
 ## Videos, GIFs and YouTube
 

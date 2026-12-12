@@ -31,6 +31,7 @@ export function Player({ name, scene, pencil, background, start, dark, onClose }
   const canLoop = !onClose && views.length > 1;
   const [looping, setLooping] = useState(() => canLoop && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const shown = useRef<Promise<unknown>>(null);
+  const isOver = useRef(false); // the video has made a whole turn
   const go = (step: number) => {
     setLooping(false);
     setIndex((now) => Math.min(Math.max(now + step, 0), views.length - 1));
@@ -67,21 +68,39 @@ export function Player({ name, scene, pencil, background, start, dark, onClose }
   useEffect(() => {
     if (!looping) return;
     let timer = 0, stopped = false;
-    void shown.current!.then(() => { if (!stopped) timer = window.setTimeout(turn, READING); });
+    const next = () => {
+      isOver.current = isFilming && index === views.length - 1;
+      if (isOver.current && index === 0) filming.current?.(); // one single step
+      else turn();
+    };
+    void shown.current!.then(async () => {
+      if (isOver.current) return filming.current?.(); // back to the first step: the video plays in a loop without a jump
+      await opened.current!.played();
+      if (!stopped) timer = window.setTimeout(next, READING);
+    });
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
   }, [index, looping]);
 
+  /** A video of one whole turn, which plays alone. If the user presses an arrow key, they set the pace and stop it themselves. */
   async function film() {
-    const { film } = opened.current!;
+    const { film, replay } = opened.current!;
     film(true);
+    setIndex(0);
+    isOver.current = false;
+    const onStart = () => {
+      replay();
+      setIsFilming(true);
+      setLooping(true);
+    };
     try {
-      const stop = await record(stage.current!.parentElement!, name, () => setIsFilming(true), (file) => {
+      const stop = await record(stage.current!.parentElement!, name, onStart, (file) => {
         film(false);
         setStopFilm(undefined);
         setIsFilming(false);
+        setLooping(false);
         if (file) download(file);
       });
       if (stop) setStopFilm(() => stop);
