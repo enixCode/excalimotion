@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { misplaced } from "../server/check.ts";
-import { column, gridImage } from "../server/grid.ts";
 import { answerJob } from "../server/jobs.ts";
 import { serveMcp } from "../server/mcp.ts";
 import { sceneIn } from "../server/scenes.ts";
@@ -83,10 +82,4 @@ test("une flèche va d'un bord à l'autre, et garde ses points du milieu", () =>
   assert.deepEqual(round(connect([[0, 0], [1, 1]], left, right)), [[100 + GAP, 25], [200 - GAP, 25]]);
   assert.deepEqual(round(connect([[0, 0], [50, 200], [9, 9]], left)), [[50, 50 + GAP], [50, 200], [9, 9]]);
   assert.deepEqual(round(connect([[0, 0], [1, 1]], { ...left, type: "diamond" }, { ...left, y: 200 })), [[50, 50 + GAP], [50, 200 - GAP]]);
-});
-
-test("les cases de la grille vont de A1 à P9 dans une frame de 640 par 360", () => {
-  assert.deepEqual([0, 25, 26, 51, 52].map(column), ["A", "Z", "AA", "AZ", "BA"]);
-  const labels = [...decodeURIComponent(gridImage(640, 360)).matchAll(/<text[^>]*>(\w+)</g)].map((match) => match[1]);
-  assert.deepEqual([labels[0], labels[15], labels[16], labels.at(-1)], ["A", "P", "1", "9"]);
 });

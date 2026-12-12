@@ -2,7 +2,6 @@ import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useState, useSyncExternalStore } from "react";
 import { NAME_RULE, validName } from "../server/names.ts";
-import { Grid } from "./Grid.tsx";
 import { accessLink, claudeCommand, type Space } from "./space.ts";
 import { openScene } from "./sync.ts";
 
@@ -31,7 +30,6 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     await navigator.clipboard.writeText(text);
     api?.setToast({ message, closable: true, duration: 8000 });
   }
-  const toggleGrid = () => api?.updateScene({ appState: { gridModeEnabled: !api.getAppState().gridModeEnabled } });
 
   return (
     <>
@@ -73,10 +71,6 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             Connecter Claude Code
           </MainMenu.Item>
           <MainMenu.Separator />
-          <MainMenu.Item onSelect={toggleGrid} shortcut="Ctrl+'">
-            Grille numérotée
-          </MainMenu.Item>
-          <MainMenu.Separator />
           <MainMenu.DefaultItems.LoadScene />
           <MainMenu.DefaultItems.Export />
           <MainMenu.DefaultItems.SaveAsImage />
@@ -87,7 +81,6 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
-      {api && <Grid api={api} />}
       {problem && (
         <p role="alert" className="notice floating">
           {problem}

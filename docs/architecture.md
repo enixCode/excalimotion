@@ -2,7 +2,7 @@
 
 Le schéma des services est dans [`services.svg`](../services.svg).
 
-- **Écrit** : l'éditeur, les espaces et leur lien d'accès, la synchronisation avec les fichiers, la connexion de Claude Code, la grille numérotée.
+- **Écrit** : l'éditeur, les espaces et leur lien d'accès, la synchronisation avec les fichiers, la connexion de Claude Code.
 - **Reste à écrire** : la lecture animée (`play/`), les liens de partage (`shares.json`), l'export vidéo.
 
 ## Principe
@@ -97,7 +97,6 @@ excali-motion/
     main.tsx           /edit, /play et /open
     space.ts           clé et liens dans localStorage
     Editor.tsx         l'éditeur Excalidraw, son menu, la liste des scènes
-    Grid.tsx           numérote les cases des frames
     sync.ts            envoie et reçoit les modifications
     jobs.ts            exécute les demandes de Claude : modification, image
     edit.ts            transforme le format court de Claude en éléments Excalidraw
@@ -115,7 +114,6 @@ excali-motion/
     jobs.ts            demande un travail aux onglets ouverts
     short.ts           format court lu par Claude
     check.ts           défauts de placement signalés à Claude
-    grid.ts            grille numérotée, partagée avec la page
   tests/
   spaces/
 ```
@@ -174,10 +172,6 @@ Défauts signalés, sur les éléments changés seulement. Ce sont des avertisse
 | Un élément touche ou dépasse le bord de sa frame | Un fond qui remplit toute la frame |
 | Deux textes se superposent | Des boîtes qui se chevauchent |
 | Deux boîtes sont décalées de 1 à 5 px | Une flèche qui passe sur des boîtes |
-
-## Grille numérotée
-
-Quand la grille d'Excalidraw est active (menu, ou Ctrl+'), chaque frame affiche des colonnes A, B, C… et des lignes 1, 2, 3…, en cases de 40 px. `view_scene` dessine la même grille sur l'image d'une frame. L'utilisateur et Claude peuvent donc nommer la même case, comme C4.
 
 ## Limites de Claude Code
 

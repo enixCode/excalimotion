@@ -92,6 +92,6 @@
   <text x="30" y="460" class="sub">seulement. Aucune pendant l'utilisation.</text>
 
   <!-- État -->
-  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur synchronisé avec les fichiers, espaces et lien d'accès, connexion MCP, grille numérotée.</text>
+  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur synchronisé avec les fichiers, espaces et lien d'accès, connexion MCP.</text>
   <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecteur animé, /play, liens de partage (shares.json), export vidéo.</text>
 </svg>

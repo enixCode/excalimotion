@@ -2,7 +2,6 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { misplaced } from "./check.ts";
-import { GRID_RULE } from "./grid.ts";
 import { ask } from "./jobs.ts";
 import { NAME_RULE, validName } from "./names.ts";
 import { Change, sceneIn } from "./scenes.ts";
@@ -41,7 +40,7 @@ const reply = (text: string) => ({ content: [{ type: "text" as const, text }] })
 function toolsFor(folder: string, origin: string) {
   const server = new McpServer(
     { name: "excali-motion", version: "0.1.0" },
-    { instructions: `Excalidraw scenes of the user. A scene holds frames, and each frame is one step of an animation. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing. ${GRID_RULE}` },
+    { instructions: `Excalidraw scenes of the user. A scene holds frames, and each frame is one step of an animation. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing.` },
   );
   const tabsOf = (name: string) => {
     const { tabs } = sceneIn(folder, name);

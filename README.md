@@ -22,7 +22,6 @@ Ouvre ensuite http://localhost:8095.
 - **Garder tes scènes pour toi** : chaque navigateur a son propre espace, sans compte ni mot de passe.
 - **Retrouver ton espace dans un autre navigateur** : menu, puis « Copier mon lien d'accès ». Garde ce lien, car lui seul rend l'accès à tes scènes.
 - **Demander à Claude Code de dessiner** : menu, puis « Connecter Claude Code », et colle la commande dans un terminal. Garde la scène ouverte dans un onglet pendant que Claude travaille.
-- **Montrer un endroit à Claude** : menu, puis « Grille numérotée ». Dis par exemple « mets une boîte en C4 de la frame 02 ».
 - **Modifier une scène avec un autre outil** : l'éditeur ouvert se met à jour tout seul, et Ctrl+Z annule le changement.
 
 Tes scènes sont dans le dossier `spaces/`. Copie ce dossier pour les sauvegarder.
