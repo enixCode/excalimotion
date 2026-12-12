@@ -1,5 +1,11 @@
 // Le format court que Claude lit : un élément par ligne, texte inclus, position relative à sa frame. Utilisé par le serveur et par la page.
+import { isFile } from "./names.ts";
+
 export type Loose = Record<string, any>;
+
+/** Comment une flèche se montre. « draw » est l'effet normal. */
+export const EFFECTS = ["draw", "fade", "flow", "dot"] as const;
+export type Effect = (typeof EFFECTS)[number];
 
 const round = (value: number) => Math.round(value * 10) / 10;
 const unless = <T>(value: T, usual: T) => (value === usual ? undefined : value);
@@ -25,6 +31,11 @@ function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loose {
     type: element.type,
     name: element.name ?? undefined,
     key: element.customData?.key,
+    step: unless(element.customData?.step, 1),
+    until: element.customData?.until,
+    effect: unless(element.customData?.effect, "draw"),
+    file: isFile(element.fileId) ? element.fileId : undefined,
+    link: element.type === "embeddable" ? element.link : undefined,
     text: label?.originalText ?? label?.text,
     x: round(element.x - frame.x),
     y: round(element.y - frame.y),
@@ -33,7 +44,7 @@ function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loose {
     from: element.startBinding?.elementId,
     to: element.endBinding?.elementId,
     fontSize: label?.fontSize,
-    strokeColor: unless(element.strokeColor, "#1e1e1e"),
+    strokeColor: unless(element.strokeColor, ["image", "embeddable"].includes(element.type) ? "transparent" : "#1e1e1e"),
     backgroundColor: unless(element.backgroundColor, "transparent"),
     strokeStyle: unless(element.strokeStyle, "solid"),
     opacity: unless(element.opacity, 100),

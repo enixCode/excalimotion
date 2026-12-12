@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { createSpace, listScenes, spaceFolder } from "../server/spaces.ts";
-import { validName } from "../server/names.ts";
+import { saveMedia } from "../server/media.ts";
+import { isFile, validName } from "../server/names.ts";
 import { Change, Scene } from "../server/scenes.ts";
 
 let path: string;
@@ -87,4 +88,65 @@ test("une clé ouvre seulement son espace", () => {
 test("un nom de scène ne sort jamais de son dossier", () => {
   for (const name of ["llm", "Cours 3 été", "a_b-c"]) assert.ok(validName(name), name);
   for (const name of ["", "../x", "a/b", "a\\b", ".x", "a.b", " x"]) assert.ok(!validName(name), name);
+});
+
+test("une vidéo garde le même nom pour le même contenu, et un envoi coupé ne laisse rien", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "space-"));
+  async function* film(cut = false) {
+    yield Buffer.from("début ");
+    if (cut) throw new Error("coupé");
+    yield Buffer.from("fin");
+  }
+  const name = await saveMedia(folder, "video/mp4", film());
+  assert.ok(isFile(name) && name.endsWith(".mp4"));
+  assert.equal(await saveMedia(folder, "video/mp4", film()), name);
+  assert.equal(readFileSync(join(folder, "media", name), "utf8"), "début fin");
+  await assert.rejects(saveMedia(folder, "video/mp4", film(true)), /coupé/);
+  assert.deepEqual(readdirSync(join(folder, "media")), [name]);
+  for (const wrong of ["", "../demo.excalidraw", `../${name}`, name.slice(0, 16), name.replace("mp4", "html")]) assert.ok(!isFile(wrong), wrong);
+});
+
+test("le mot de passe ferme tout, sauf les liens de lecture et la clé de Claude", async () => {
+  const root = mkdtempSync(join(tmpdir(), "app-"));
+  mkdirSync(join(root, "spaces"));
+  const drawing = { type: "excalidraw", elements: [element("1", 1, 10), { ...element("2", 1, 10), fileId: "0123456789abcdef.mp4" }] };
+  writeFileSync(join(root, "spaces/demo.excalidraw"), JSON.stringify(drawing));
+  const key = createSpace(join(root, "spaces"));
+  mkdirSync(join(root, "spaces", key, "media"));
+  for (const name of ["0123456789abcdef.mp4", "aaaaaaaaaaaaaaaa.mp4"]) writeFileSync(join(root, "spaces", key, "media", name), "film");
+  const here = process.cwd();
+  process.chdir(root);
+  process.env.APP_PASSWORD = "secret d'essai";
+  const { app } = await import("../server/main.ts");
+  const json = { "content-type": "application/json" };
+  const ask = async (url: string, method = "GET", headers: Record<string, string> = {}, body?: string) => app.request(url, { method, headers: { ...json, ...headers }, body });
+  const login = (password: unknown) => ask("/api/login", "POST", {}, JSON.stringify({ password }));
+
+  const locked = [["/api/spaces", "POST"], [`/api/spaces/${key}`], [`/api/spaces/${key}/demo/events`], [`/api/spaces/${key}/demo/changes`, "POST"], [`/api/spaces/${key}/demo/share`, "POST"], [`/api/spaces/${key}/demo/share`, "DELETE"], [`/api/spaces/${key}/media/0123456789abcdef.mp4`], ["/api/jobs/x", "POST"], ["/api/autre"]];
+  for (const [url, method] of locked) assert.equal((await ask(url, method)).status, 401, url);
+  for (const wrong of ["", "secret", undefined, null, ["secret d'essai", 1]]) assert.equal((await login(wrong)).status, 401);
+  assert.equal((await ask(`/api/spaces/${key}`, "GET", { cookie: `session=${Date.now() + 1e9}.faux` })).status, 401, "une session inventée");
+  assert.equal((await ask("/mcp", "POST", { authorization: "Bearer faux" })).status, 401);
+  assert.notEqual((await ask("/mcp", "POST", { authorization: `Bearer ${key}` }, "{}")).status, 401, "Claude entre avec sa clé");
+
+  const opened = await login("secret d'essai");
+  assert.match(opened.headers.get("set-cookie")!, /HttpOnly; SameSite=Lax/);
+  const cookie = opened.headers.get("set-cookie")!.split(";")[0];
+  assert.deepEqual(await (await ask(`/api/spaces/${key}`, "GET", { cookie })).json(), { scenes: ["demo"], shared: [] });
+
+  const share = async () => ((await (await ask(`/api/spaces/${key}/demo/share`, "POST", { cookie })).json()) as { token: string }).token;
+  const token = await share();
+  assert.equal(await share(), token, "le même lien tant que le partage dure");
+  const answer = await (await ask(`/api/shares/${token}`)).text();
+  assert.deepEqual(JSON.parse(answer).elements.map((e: any) => e.id), ["1", "2"]);
+  assert.ok(!answer.includes(key), "la clé de l'espace n'est pas dans le lien");
+  assert.equal(await (await ask(`/api/shares/${token}/media/0123456789abcdef.mp4`)).text(), "film");
+  assert.equal((await ask(`/api/shares/${token}/media/aaaaaaaaaaaaaaaa.mp4`)).status, 404, "un fichier d'une autre scène");
+  for (const wrong of [key, "__proto__", "faux"]) assert.equal((await ask(`/api/shares/${wrong}`)).status, 404, wrong);
+  assert.equal((await ask(`/api/spaces/${token}`, "GET", { cookie })).status, 404, "un jeton n'ouvre pas d'espace");
+
+  assert.equal((await ask(`/api/spaces/${key}/demo/share`, "DELETE", { cookie })).status, 204);
+  assert.equal((await ask(`/api/shares/${token}`)).status, 404, "partage arrêté");
+  assert.notEqual(await share(), token);
+  process.chdir(here);
 });

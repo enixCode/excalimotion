@@ -64,7 +64,13 @@ export class Scene {
   /** Les éléments présents, dans l'ordre des calques. */
   read() {
     this.#readDisk();
-    return this.#ordered().filter((element) => !element.isDeleted);
+    return this.#present();
+  }
+
+  /** La scène, comme dans son fichier. */
+  content() {
+    this.#readDisk();
+    return this.#content();
   }
 
   /** Une modification : fusionnée, envoyée aux autres onglets, écrite. */
@@ -122,11 +128,19 @@ export class Scene {
     return elements.sort((a, b) => (a.index! < b.index! || (a.index === b.index && a.id < b.id) ? -1 : 1));
   }
 
-  #write() {
-    const elements = this.#ordered().filter((element) => !element.isDeleted);
+  #present() {
+    return this.#ordered().filter((element) => !element.isDeleted);
+  }
+
+  /** Ni élément supprimé, ni image qui ne sert plus. */
+  #content() {
+    const elements = this.#present();
     const used = new Set(elements.map((element) => element.fileId));
-    const files = Object.fromEntries(Object.entries(this.#files).filter(([id]) => used.has(id)));
-    const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excali-motion", elements, appState: this.#appState, files }, null, 2);
+    return { elements, appState: this.#appState, files: Object.fromEntries(Object.entries(this.#files).filter(([id]) => used.has(id))) };
+  }
+
+  #write() {
+    const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excali-motion", ...this.#content() }, null, 2);
     if (text === this.#text) return;
     // Écrire à côté puis renommer : le fichier n'est jamais à moitié écrit.
     writeFileSync(`${this.#path}.tmp`, text);

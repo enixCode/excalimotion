@@ -7,4 +7,5 @@ services:
   server:
     build: { context: ., target: server }
     init: true
+    environment: { APP_PASSWORD: "${APP_PASSWORD:-}" }
     volumes: ["./spaces:/app/spaces"]

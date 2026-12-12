@@ -1,19 +1,19 @@
-// Garde le canevas et le serveur d'accord. Dans les deux sens, une modification est une liste d'éléments avec leur version.
-import { CaptureUpdateAction, isInvisiblySmallElement, reconcileElements, restoreElements } from "@excalidraw/excalidraw";
-import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
-import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+// Garde la scène (doc.ts) et le serveur d'accord. Dans les deux sens, une modification est une liste d'éléments avec leur version.
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import type { Job } from "../server/jobs.ts";
 import type { Origin } from "../server/scenes.ts";
+import { openDoc } from "./doc.ts";
 import { run } from "./jobs.ts";
 
-type Change = { elements: OrderedExcalidrawElement[]; appState: Partial<AppState>; files: BinaryFiles };
+type Change = { elements: ExcalidrawElement[]; appState: Partial<AppState>; files: BinaryFiles };
 
 // Les seuls réglages qu'Excalidraw enregistre dans un fichier .excalidraw. Le passage par JSON retire ceux qui manquent.
 const settingsOf = ({ viewBackgroundColor, gridSize, gridStep, gridModeEnabled }: Partial<AppState>): Partial<AppState> =>
   JSON.parse(JSON.stringify({ viewBackgroundColor, gridSize, gridStep, gridModeEnabled }));
 
-export function openScene(url: string, setProblem: (problem: string) => void) {
+export function openScene(url: string, mediaUrl: string, setProblem: (problem: string) => void) {
+  const doc = openDoc();
   const initial = Promise.withResolvers<ExcalidrawInitialDataState>();
   const loaded = Promise.withResolvers<void>();
   const sent = new Map<string, number>(); // versionNonce des éléments que le serveur possède déjà
@@ -34,16 +34,8 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
     const settings = settingsOf({ ...api.getAppState(), ...change.appState });
     sentSettings = JSON.stringify(settings);
     api.addFiles(Object.values(change.files));
-    api.updateScene({
-      elements: reconcileElements(
-        api.getSceneElementsIncludingDeleted() as OrderedExcalidrawElement[],
-        restoreElements(change.elements, null) as unknown as RemoteExcalidrawElement[],
-        api.getAppState(),
-      ),
-      appState: settings as AppState,
-      // Ctrl+Z annule ce qu'un outil a changé, pas ce qu'un autre onglet a dessiné.
-      captureUpdate: origin === "tool" ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
-    });
+    api.updateScene({ appState: settings as AppState });
+    doc.receive(change.elements, origin === "tool"); // Ctrl+Z annule ce qu'un outil a changé, pas ce qu'un autre onglet a dessiné
   }
 
   const sendSoon = (delay = 300) => (timer ??= setTimeout(send, delay));
@@ -51,15 +43,14 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
   async function send(leaving?: boolean) {
     clearTimeout(timer);
     timer = undefined;
-    const elements = api.getSceneElementsIncludingDeleted().filter(
-      (element) => sent.get(element.id) !== element.versionNonce && (element.isDeleted || !isInvisiblySmallElement(element)),
-    ) as OrderedExcalidrawElement[];
+    if (doc.busy && !leaving) return sendSoon();
+    doc.flush();
+    const elements = [...doc.scene.values()].filter((element) => sent.get(element.id) !== element.versionNonce);
     const files = Object.fromEntries(Object.entries(api.getFiles()).filter(([id]) => !sentFiles.has(id)));
     const settings = settingsOf(api.getAppState());
     const newSettings = JSON.stringify(settings) !== sentSettings;
     if (!elements.length && !Object.keys(files).length && !newSettings) return;
-    // Excalidraw modifie ses éléments sur place : la copie garde les versions vraiment envoyées.
-    const change: Change = structuredClone({ elements, files, appState: newSettings ? settings : {} });
+    const change: Change = { elements, files, appState: newSettings ? settings : {} };
     try {
       const response = await fetch(`${url}/changes?tab=${tab}`, {
         method: "POST",
@@ -96,7 +87,7 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
       if (first) {
         first = false;
         remember(scene);
-        initial.resolve({ ...scene, elements: scene.elements.filter((element) => !element.isDeleted), appState: settingsOf(scene.appState) });
+        initial.resolve({ ...scene, elements: doc.load(scene.elements), appState: settingsOf(scene.appState) });
         return;
       }
       // Après une coupure, le serveur peut avoir redémarré : tout ce qu'il n'a pas lui est renvoyé.
@@ -113,7 +104,7 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
     });
     on("job", async ({ id, ...job }: Job & { id: string }) => {
       await loaded.promise;
-      const answer = await run(api, job).then((ok) => ({ ok }), (error: Error) => ({ error: error.message }));
+      const answer = await run(api, doc, job, mediaUrl).then((ok) => ({ ok }), (error: Error) => ({ error: error.message }));
       await fetch(`/api/jobs/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answer) });
     });
     source.onerror = () => {
@@ -127,12 +118,14 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
   addEventListener("pagehide", () => isLoaded && void send(true));
 
   return {
+    doc,
     initial: initial.promise,
     attach: (excalidraw: ExcalidrawImperativeAPI) => void (api = excalidraw),
     /** Excalidraw l'appelle à chaque rendu, même pour un zoom : send() ne garde que ce qui a vraiment changé. */
     changed: () => {
       if (!isLoaded) {
         isLoaded = true;
+        doc.attach(api);
         sentSettings = JSON.stringify(settingsOf(api.getAppState()));
         api.scrollToContent(undefined, { fitToContent: true });
         loaded.resolve();

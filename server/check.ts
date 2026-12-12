@@ -24,13 +24,21 @@ export function misplaced(elements: readonly Loose[], ids: readonly string[]): s
   const scene = new Map(elements.map((element) => [element.id as string, element]));
   const checked = new Set<string>();
   const found: string[] = [];
+  /** La première et la dernière étape d'un élément. Il part quand un autre de même clé, dans sa frame, prend sa place. */
+  const stepsOf = (element: Loose) => {
+    const object = scene.get(element.containerId) ?? element;
+    const { key, step = 1, until = Infinity } = object.customData ?? {};
+    const next = elements.filter((other) => key && other.customData?.key === key && other.frameId === object.frameId && (other.customData.step ?? 1) > step);
+    return [step, Math.min(until, ...next.map((other) => other.customData.step - 1))];
+  };
+  const meet = (a: Loose, b: Loose) => stepsOf(a)[0] <= stepsOf(b)[1] && stepsOf(b)[0] <= stepsOf(a)[1];
 
   for (const id of new Set(ids)) {
     const element = scene.get(id);
     if (!element || element.type === "frame") continue;
     checked.add(id);
     const own = boundsOf(element);
-    const near = elements.filter((other) => (other.frameId ?? null) === (element.frameId ?? null) && !checked.has(other.containerId ?? other.id));
+    const near = elements.filter((other) => (other.frameId ?? null) === (element.frameId ?? null) && !checked.has(other.containerId ?? other.id) && meet(other, element));
 
     const frame = scene.get(element.frameId);
     if (frame) {

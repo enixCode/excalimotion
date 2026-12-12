@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Edit } from "./mcp.ts";
 import type { Tab } from "./scenes.ts";
 
-export type Job = { type: "edit"; edit: Edit } | { type: "image"; frame?: string };
+export type Job = { type: "edit"; edit: Edit } | { type: "image"; frame?: string; step?: number };
 export const Answer = z.union([z.object({ error: z.string() }), z.object({ ok: z.unknown() })]);
 type Answer = z.infer<typeof Answer>;
 

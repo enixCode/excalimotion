@@ -21,7 +21,7 @@
   <rect width="1010" height="560" fill="#ffffff"/>
 
   <text x="30" y="36" class="title">excali-motion : services et échanges</text>
-  <text x="30" y="58" class="sub">Le navigateur dessine tout. Le serveur garde un dossier par utilisateur, ouvert par un UUID. Un seul port, limité à ce PC.</text>
+  <text x="30" y="58" class="sub">Le navigateur dessine tout. Un mot de passe ouvre l'app, un lien de lecture ouvre une seule scène. Un seul port, limité à ce PC.</text>
 
   <!-- Clients -->
   <rect x="30" y="96" width="210" height="60" rx="8" class="ext"/>
@@ -31,10 +31,10 @@
   <rect x="30" y="196" width="210" height="150" rx="8" class="ext"/>
   <text x="135" y="220" text-anchor="middle" class="h">Navigateur, 1 à n onglets</text>
   <text x="46" y="246">Éditeur Excalidraw</text>
-  <text x="46" y="267">Lecteur animé</text>
+  <text x="46" y="267">Lecteur animé, page de lecture</text>
   <text x="46" y="288">Conversion des éléments</text>
   <text x="46" y="309">Mesure du texte, images</text>
-  <text x="46" y="330">localStorage : clé, liens</text>
+  <text x="46" y="330">localStorage : clé d'espace</text>
 
   <!-- Docker -->
   <rect x="420" y="84" width="560" height="282" rx="10" class="docker"/>
@@ -51,10 +51,11 @@
   <text x="870" y="152" text-anchor="middle" class="h">server</text>
   <text x="870" y="172" text-anchor="middle" class="code">node:26-slim</text>
   <text x="796" y="206">Hono, SDK MCP</text>
-  <text x="796" y="228">Vérifie l'accès</text>
+  <text x="796" y="228">Mot de passe, clé, liens</text>
   <text x="796" y="250">Fusionne par élément</text>
   <text x="796" y="272">Écrit les fichiers</text>
   <text x="796" y="294">Prévient les onglets</text>
+  <text x="796" y="330" class="code">env APP_PASSWORD</text>
 
   <!-- Clients vers web -->
   <path d="M240,126 L330,126 L330,160 L438,160" class="call"/>
@@ -73,10 +74,11 @@
   <text x="632" y="302" class="lbl">flux en direct (SSE)</text>
 
   <!-- Fichiers -->
-  <rect x="780" y="414" width="180" height="80" rx="8" class="file"/>
+  <rect x="780" y="414" width="180" height="88" rx="8" class="file"/>
   <text x="870" y="438" text-anchor="middle" class="h">spaces/</text>
-  <text x="870" y="460" text-anchor="middle" class="code">&lt;clé&gt;/*.excalidraw</text>
-  <text x="870" y="480" text-anchor="middle" class="code">shares.json</text>
+  <text x="870" y="458" text-anchor="middle" class="code">&lt;clé&gt;/*.excalidraw</text>
+  <text x="870" y="477" text-anchor="middle" class="code">&lt;clé&gt;/media/</text>
+  <text x="870" y="496" text-anchor="middle" class="code">shares.json</text>
   <path d="M840,346 L840,412" class="call"/>
   <text x="832" y="394" text-anchor="end" class="lbl">écrit</text>
   <path d="M900,414 L900,348" class="call"/>
@@ -88,10 +90,10 @@
   <path d="M620,445 L778,445" class="call"/>
   <text x="632" y="437" class="lbl">fichier, sur ce PC</text>
 
-  <text x="30" y="440" class="sub">Dépendance externe : npm, à la construction</text>
-  <text x="30" y="460" class="sub">seulement. Aucune pendant l'utilisation.</text>
+  <text x="30" y="440" class="sub">Dépendances externes : npm à la construction,</text>
+  <text x="30" y="460" class="sub">YouTube seulement pour lire ses vidéos.</text>
 
   <!-- État -->
-  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur synchronisé avec les fichiers, espaces et lien d'accès, connexion MCP.</text>
-  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecteur animé, /play, liens de partage (shares.json), export vidéo.</text>
+  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur et sa barre d'étapes, fichiers synchronisés, lecture animée, vidéos, espaces, mot de passe, lien de lecture, MCP.</text>
+  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecture dans une iframe, partage en modification, limite de place par espace, export vidéo.</text>
 </svg>

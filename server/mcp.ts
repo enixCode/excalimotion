@@ -3,17 +3,23 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { misplaced } from "./check.ts";
 import { ask } from "./jobs.ts";
-import { NAME_RULE, validName } from "./names.ts";
+import { openUpload } from "./media.ts";
+import { isFile, NAME_RULE, validName } from "./names.ts";
 import { Change, sceneIn } from "./scenes.ts";
-import { computed, describeScene, framesOf } from "./short.ts";
+import { computed, describeScene, EFFECTS, framesOf } from "./short.ts";
 import { listScenes } from "./spaces.ts";
 
 const Item = z.object({
   id: z.string().min(1).describe("An id of the scene: that element is modified, and the fields you omit keep their value. Any other id: a new element is added with this id."),
-  type: z.enum(["frame", "rectangle", "ellipse", "diamond", "text", "arrow"]).optional().describe("Required for a new element."),
+  type: z.enum(["frame", "rectangle", "ellipse", "diamond", "text", "arrow", "image", "embeddable"]).optional().describe("Required for a new element."),
   frame: z.string().optional().describe("Id or name of the frame that holds the element."),
   name: z.string().optional().describe("Frames only. Frames play in the order of their names: 01, 02, 03."),
-  key: z.string().optional().describe("Same key in two frames = same object: the animation moves it from one frame to the next. Without a key, the text is compared."),
+  key: z.string().optional().describe("Same key in two frames = same object: the animation moves it from one frame to the next. Without a key, it fades in and out. An empty string removes the link."),
+  step: z.number().int().min(1).max(99).optional().describe("The step of its frame where the element appears, 1 by default. The user clicks through the steps of a frame, then goes to the next frame. To move, resize or recolor an element inside its frame, add a second element with the same key and frame, at its new place and at a later step: it replaces the first one, which slides to it. Do the same for the arrows bound to it."),
+  until: z.number().int().min(0).max(99).optional().describe("The last step of its frame where the element is visible. Without it, the element stays until the last step. 0 removes it."),
+  effect: z.enum(EFFECTS).optional().describe("Arrows only. draw: traced from start to end (default). fade: fades in, for a secondary link. flow: moving dashes, for a continuous stream. dot: a dot runs along it, for something that travels."),
+  file: z.string().refine(isFile, "Use a name given by upload_url.").optional().describe("Images only. A name given by upload_url: a picture, a GIF (loops) or a video (starts with its sound when its step arrives). With width only, a new image keeps its proportions."),
+  link: z.string().regex(/^https:\/\/(www\.youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]{11}([?&]\S*)?$/, "Use https://www.youtube.com/watch?v=ID").optional().describe("Embeddables only. A YouTube video, such as https://www.youtube.com/watch?v=ID&t=90 (t: start, in seconds). It starts when its step arrives."),
   text: z.string().optional().describe("The text, or the label centered in a shape or on an arrow. An empty string removes a label."),
   x: z.number().optional().describe("Left edge, relative to the frame if there is one. For an arrow, its start."),
   y: z.number().optional().describe("Top edge, relative to the frame if there is one. For an arrow, its start."),
@@ -40,7 +46,7 @@ const reply = (text: string) => ({ content: [{ type: "text" as const, text }] })
 function toolsFor(folder: string, origin: string) {
   const server = new McpServer(
     { name: "excali-motion", version: "0.1.0" },
-    { instructions: `Excalidraw scenes of the user. A scene holds frames, and each frame is one step of an animation. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing.` },
+    { instructions: `Excalidraw scenes of the user. A scene holds frames, played in order as an animation. To add, move or animate a few elements, use steps in the same frame. Add a frame only when the whole view changes. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing.` },
   );
   const tabsOf = (name: string) => {
     const { tabs } = sceneIn(folder, name);
@@ -78,14 +84,14 @@ function toolsFor(folder: string, origin: string) {
   server.registerTool(
     "edit_scene",
     {
-      description: "Add, modify or remove shapes, texts, arrows and frames. All changes apply together, or none if one is wrong. Use arrows with from and to instead of coordinates. The reply gives only what the editor computed, such as a size that fits a text, and warnings about misplaced elements.",
+      description: "Add, modify or remove shapes, texts, arrows, images, videos and frames. All changes apply together, or none if one is wrong. Use arrows with from and to instead of coordinates. The reply gives only what the editor computed, such as a size that fits a text, and warnings about misplaced elements.",
       inputSchema: Edit.extend({ scene }),
     },
     async ({ scene, ...edit }) => {
       const tabs = tabsOf(scene);
       const byId = () => new Map(sceneIn(folder, scene).read().map((element) => [element.id, element]));
       const before = byId();
-      sceneIn(folder, scene).apply(Change.parse({ elements: await ask(tabs, { type: "edit", edit }) }), "tool");
+      sceneIn(folder, scene).apply(Change.parse(await ask(tabs, { type: "edit", edit })), "tool");
       const now = byId();
       const warnings = misplaced([...now.values()], edit.set.map(({ id }) => id));
       return reply(["Done.", ...edit.set.flatMap((item) => computed(item, before, now)), ...warnings.map((warning) => `Warning: ${warning}`)].join("\n"));
@@ -93,14 +99,20 @@ function toolsFor(folder: string, origin: string) {
   );
 
   server.registerTool(
+    "upload_url",
+    { description: "Get an address to send files of this computer: GIF, MP4, WebM, PNG, JPEG or WebP, 500 MB at most. Then use the name it returns as the file of an image in edit_scene. A file from the web must be downloaded first. YouTube needs no file: use link." },
+    async () => reply(`Run this for each file, within 10 minutes. The output is its name.\ncurl -T FILE ${origin}/api/uploads/${openUpload(folder)}/`),
+  );
+
+  server.registerTool(
     "view_scene",
     {
       description: "See a frame, or the whole scene, as an image. Rarely needed: edit_scene already warns about misplaced elements.",
-      inputSchema: z.object({ scene, frame: z.string().optional().describe("Id or name of one frame. Omit it to see the whole scene.") }),
+      inputSchema: z.object({ scene, frame: z.string().optional().describe("Id or name of one frame. Omit it to see the whole scene."), step: z.number().int().min(1).optional().describe("The step to show, the last one by default.") }),
       annotations: { readOnlyHint: true },
     },
-    async ({ scene, frame }) => ({
-      content: [{ type: "image" as const, mimeType: "image/png", data: z.string().parse(await ask(tabsOf(scene), { type: "image", frame })) }],
+    async ({ scene, frame, step }) => ({
+      content: [{ type: "image" as const, mimeType: "image/png", data: z.string().parse(await ask(tabsOf(scene), { type: "image", frame, step })) }],
     }),
   );
   return server;

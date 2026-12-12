@@ -6,16 +6,18 @@ import { test } from "node:test";
 import { misplaced } from "../server/check.ts";
 import { answerJob } from "../server/jobs.ts";
 import { serveMcp } from "../server/mcp.ts";
+import { uploadFolder } from "../server/media.ts";
 import { sceneIn } from "../server/scenes.ts";
 import { connect, GAP } from "../src/arrow.ts";
 
 const frame = (id: string, name: string, x: number) => ({ type: "frame", id, name, x, y: 100, width: 640, height: 360 });
+const go = { type: "arrow", id: "go", frameId: "f10", x: 910, y: 120, width: 50, height: 0, points: [[0, 0], [50, 0]], customData: { step: 2, effect: "dot" } };
 const box = { type: "rectangle", id: "box", frameId: "f1", x: 130, y: 120, width: 100, height: 50, strokeColor: "#1e1e1e", backgroundColor: "#a5d8ff", opacity: 100, customData: { key: "sys" } };
 const label = { type: "text", id: "box-label", containerId: "box", frameId: "f1", x: 140, y: 130, width: 80, height: 25, text: "System\nprompt", originalText: "System prompt", fontSize: 16 };
 
 function space() {
   const folder = mkdtempSync(join(tmpdir(), "space-"));
-  writeFileSync(join(folder, "llm.excalidraw"), JSON.stringify({ elements: [box, label, frame("f10", "10 Fin", 900), frame("f1", "2 Début", 100)] }));
+  writeFileSync(join(folder, "llm.excalidraw"), JSON.stringify({ elements: [box, label, go, frame("f10", "10 Fin", 900), frame("f1", "2 Début", 100)] }));
   const call = async (name: string, args: object = {}) => {
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
     const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
@@ -33,6 +35,7 @@ test("Claude lit les frames dans l'ordre, avec des positions relatives et le tex
     (await call("read_scene", { scene: "llm", frame: "2 Début" })).content.text,
     'f1 frame "2 Début" 100,100 640x360\nbox rectangle "System prompt" 30,20 100x50 key=sys fontSize=16 backgroundColor=#a5d8ff',
   );
+  assert.equal((await call("read_scene", { scene: "llm", frame: "f10" })).content.text, 'f10 frame "10 Fin" 900,100 640x360\ngo arrow 10,20 50x0 step=2 effect=dot');
   assert.equal((await call("read_scene", { scene: "llm" })).content.text, 'f1 frame "2 Début": "System prompt"\nf10 frame "10 Fin": no text');
 });
 
@@ -50,6 +53,12 @@ test("seuls les défauts presque toujours involontaires des éléments changés 
   assert.deepEqual(check([shape("back", 0, 0, 640, 360), shape("a", 100, 100), shape("in", 103, 103, 40, 20)], "back", "a", "in"), [], "fond, boîte dans une boîte");
   assert.deepEqual(check([shape("a", 20, 103, 100, 44), shape("b", 200, 100)], "a"), [], "centres alignés");
   assert.deepEqual(check([shape("a", 600, 340), shape("b", 20, 20)], "b"), [], "élément non changé");
+
+  const linked = (id: string, step: number) => ({ ...shape(id, 20 + step, 100), customData: { key: "k", step } });
+  assert.deepEqual(check([linked("a", 1), linked("b", 2)], "a", "b"), [], "le second prend la place du premier");
+  const steps = (id: string, x: number, customData: object) => ({ ...shape(id, x, 100), customData });
+  assert.deepEqual(check([steps("a", 20, { until: 2 }), steps("b", 23, { step: 3 })], "a", "b"), [], "l'un part avant que l'autre arrive");
+  assert.equal(check([linked("a", 1), linked("b", 3), steps("c", 23, { step: 2, until: 2 })], "c").length, 1, "encore là à l'étape 2");
 });
 
 test("une erreur dit à Claude quoi faire", async () => {
@@ -67,12 +76,25 @@ test("une modification de Claude passe par un onglet, puis arrive partout comme 
   t.after(
     sceneIn(folder, "llm").join((event, data: any) => {
       if (event === "change") origins.push(data.origin);
-      if (event === "job") answerJob(data.id, { ok: [{ ...box, x: 180, height: 60, version: 2 }] });
+      if (event === "job") answerJob(data.id, { ok: { elements: [{ ...box, x: 180, height: 60, version: 2 }] } });
     }),
   );
   const { content } = await call("edit_scene", { scene: "llm", set: [{ id: "box", x: 80 }] });
   assert.equal(content.text, "Done.\nbox got height=60", "Claude reçoit seulement ce qu'il n'a pas écrit");
   assert.deepEqual(origins, ["tool"]);
+});
+
+test("Claude reçoit une adresse d'envoi sans la clé de l'espace, et seul YouTube est permis en lien", async () => {
+  const { folder, call } = space();
+  const { text } = (await call("upload_url")).content;
+  const id = text.match(/curl -T FILE http:\/\/localhost:8095\/api\/uploads\/([0-9a-f-]{36})\/$/)[1];
+  assert.equal(uploadFolder(id), folder);
+  const add = (item: object) => call("edit_scene", { scene: "llm", set: [{ id: "v", x: 0, y: 0, ...item }] });
+  for (const link of ["javascript:alert(1)", "https://evil.example/watch?v=aaaaaaaaaaa", "https://www.youtube.com.evil.example/watch?v=aaaaaaaaaaa"]) {
+    assert.match((await add({ type: "embeddable", link })).content.text, /youtube\.com\/watch/, link);
+  }
+  assert.match((await add({ type: "image", file: "../llm.excalidraw" })).content.text, /upload_url/);
+  assert.match((await add({ type: "embeddable", link: "https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90" })).content.text, /open http/, "valide : il manque seulement un onglet");
 });
 
 test("une flèche va d'un bord à l'autre, et garde ses points du milieu", () => {

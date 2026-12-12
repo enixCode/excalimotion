@@ -8,16 +8,19 @@ import { connect, GAP, type Point } from "./arrow.ts";
 
 // Un élément en cours de construction : les types d'Excalidraw sont en lecture seule et différents pour chaque forme.
 type Draft = Record<string, any> & { id: string; type: string };
+export type Size = { width: number; height: number };
 
 const SHAPES = ["rectangle", "ellipse", "diamond"];
 const RESIZABLE = [...SHAPES, "frame", "image", "embeddable", "iframe"];
 const NEW_FRAME = { width: 640, height: 360 };
 const FRAME_SPACING = 120;
+const NEW_MEDIA = { width: 480, height: 270 };
 
 const convert = (skeletons: object[]) =>
   convertToExcalidrawElements(skeletons as Parameters<typeof convertToExcalidrawElements>[0], { regenerateIds: false }) as unknown as Draft[];
 
-export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: Edit): ExcalidrawElement[] {
+/** `sizes` : la taille de chaque fichier cité dans la modification. */
+export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: Edit, sizes: ReadonlyMap<string, Size>): ExcalidrawElement[] {
   const before = new Map(scene.map((element) => [element.id, element as Draft]));
   const now = new Map([...before].filter(([, element]) => !element.isDeleted));
   const put = (element: Draft) => void now.set(element.id, element);
@@ -39,7 +42,7 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     for (const child of now.values()) if (child.frameId === id) put({ ...child, x: child.x + frame.x - model.x, y: child.y + frame.y - model.y });
   }
 
-  function setElement({ id, type: _type, frame, name: _name, key, text, x, y, width, height, from, to, fontSize, ...style }: Item, type: string) {
+  function setElement({ id, type: _type, frame, name: _name, key, step, until, effect, text, x, y, width, height, from, to, fontSize, file, ...style }: Item, type: string) {
     const old = now.get(id);
     const label = labelOf(id);
     const frameId: string | null = frame === undefined ? (old?.frameId ?? null) : findFrame([...now.values()], frame).id;
@@ -47,12 +50,16 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
     const oldOrigin = now.get(old?.frameId) ?? { x: 0, y: 0 };
     const linked = type === "arrow" && from !== undefined && to !== undefined;
     if (!old && !linked && (x === undefined || y === undefined)) throw new Error(`"${id}" is new: give its x and y${type === "arrow" ? ", width and height, or from and to" : ""}.`);
+    if (!old && type === "image" && !file) throw new Error(`"${id}" is new: give its file, a name returned by upload_url.`);
+    if (!old && type === "embeddable" && !style.link) throw new Error(`"${id}" is new: give its link.`);
+    const tags = { ...(key !== undefined && { key: key || undefined }), ...(step && { step }), ...(until !== undefined && { until: until || undefined }), ...(effect && { effect }) };
     const base: Draft = {
       ...old, ...style, id, type, frameId,
+      ...(file && { fileId: file, status: "saved" }),
       ...(RESIZABLE.includes(type) && { width: width ?? old?.width, height: height ?? old?.height }),
       x: origin.x + (x ?? (old ? old.x - oldOrigin.x : 0)),
       y: origin.y + (y ?? (old ? old.y - oldOrigin.y : 0)),
-      customData: key === undefined ? old?.customData : { ...old?.customData, key },
+      customData: Object.keys(tags).length ? { ...old?.customData, ...tags } : old?.customData,
     };
     const words = text ?? (type === "text" ? old?.originalText : label?.originalText) ?? "";
     // Le même texte repasse par Excalidraw après chaque changement : il reste centré et revient à la ligne au bon endroit.
@@ -87,7 +94,14 @@ export function applyEdit(scene: readonly ExcalidrawElement[], { set, remove }: 
         !elementId ? null : old?.elbowed && !redrawn ? old[side] : { elementId, focus: 0, gap: GAP };
       const [arrow, ...rest] = convert([{ ...base, ...withLabel, elbowed: Boolean(old?.elbowed) && !redrawn, x: ax, y: ay, points: relative }]);
       [{ ...arrow, points: relative, startBinding: binding("startBinding", start), endBinding: binding("endBinding", end) }, ...rest].forEach(put);
-    } else put(base);
+    } else if (old) put(base);
+    else {
+      const full = sizes.get(file!) ?? NEW_MEDIA;
+      base.width = width ?? (height ? (height * full.width) / full.height : Math.min(full.width, NEW_MEDIA.width));
+      base.height = height ?? (base.width * full.height) / full.width;
+      // Excalidraw ne complète pas un embeddable : il part d'un rectangle sans trait, comme ceux de l'éditeur.
+      put(type === "image" ? convert([base])[0] : { ...convert([{ strokeColor: "transparent", ...base, type: "rectangle" }])[0], type });
+    }
   }
 
   remove.forEach(get);
