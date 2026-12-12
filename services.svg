@@ -96,6 +96,6 @@
   <text x="30" y="460" class="sub">YouTube only to play its videos.</text>
 
   <!-- Status -->
-  <text x="30" y="518"><tspan font-weight="700">Exists:</tspan> web, server, editor and its steps bar, synced files, animated playback and its recording, videos, spaces, password, read-only link, MCP.</text>
+  <text x="30" y="518"><tspan font-weight="700">Exists:</tspan> web, server, editor and its steps bar, synced files, animated playback, its recording and its page for a website, videos, spaces, password, read-only link, MCP.</text>
   <text x="30" y="540"><tspan font-weight="700">Still to write:</tspan> sharing a scene for editing.</text>
 </svg>

@@ -63,14 +63,28 @@ A file is 500 MB at most. YouTube needs the Internet, the rest does not.
 - "Stop sharing", in the menu, cuts the link for everyone. A new share gives a different link.
 - The link works only on this PC, until you [use your own domain](#use-your-own-domain).
 
-## Play a scene inside your web page
+## Put a scene in your website
+
+1. Menu, then "Download for a website". You get one HTML file, and the code to show it is copied.
+2. Put the file next to your page, in the folder of your website.
+3. Paste the code in the HTML of your page.
+
+- The app can be off: the drawings, the fonts, the images and the videos are in the file. Only YouTube needs the Internet.
+- The animation plays alone, in a loop, with 2 seconds to read each step. The buttons are hidden: they show when the mouse is on the animation, or after a tap. "Pause", "Next", "Previous" or an arrow key stops the loop, and the visitor then goes at their own pace. "Play" starts it again.
+- The loop waits for the end of a video. It stops at a YouTube video.
+- A video plays without its sound until the visitor clicks in the animation: browsers require it.
+- The file keeps the theme of the editor, light or dark, and contains only what is in the frames.
+- After a change in the scene, download the file again.
+- Videos and GIFs make the file heavier. A YouTube video plays once the file is on a website, not when you open it from your disk.
+
+## Show the latest version of a scene in a page
 
 1. Menu, then "Copy the embed code".
 2. Paste it in the HTML of your page.
 
-- Visitors need no password. They go forward with "Next" or the arrow keys, and see your changes when they reload the page.
-- They must be able to reach the address of the app: with `localhost` or a home network, only you see the animation. See [use your own domain](#use-your-own-domain).
-- "Stop sharing" also cuts the embedded pages.
+- It plays in a loop, like the downloaded file. Visitors need no password, and see your changes when they reload the page.
+- The app must stay on, at an address that they can reach: with `localhost` or a home network, only you see the animation. See [use your own domain](#use-your-own-domain).
+- "Stop sharing" also cuts these pages.
 
 ## Record a video
 

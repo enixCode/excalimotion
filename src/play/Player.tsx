@@ -1,13 +1,13 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState } from "react";
 import { type View, viewsOf } from "./frames.ts";
+import type { Pencil } from "./pencil.ts";
 import { canRecord, record } from "./record.ts";
 import { openStage } from "./stage.ts";
 
-export type Playing = { name: string; scene: readonly ExcalidrawElement[]; files: BinaryFiles; mediaUrl: string; background: string; start: View };
+export type Playing = { name: string; scene: readonly ExcalidrawElement[]; pencil: Pencil; background: string; start: View };
 
-function download(file: File) {
+export function download(file: File) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
   link.download = file.name;
@@ -15,8 +15,10 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-/** The playback, over the editor, from `start`. It receives a snapshot of the scene and cannot write anything in it. Without `onClose`, it stays open. */
-export function Player({ name, scene, files, mediaUrl, background, start, dark, onClose }: Playing & { dark: boolean; onClose?: () => void }) {
+const READING = 2000; // between the end of a step and the next one, when it plays alone
+
+/** The playback, over the editor, from `start`. It receives a snapshot of the scene and cannot write anything in it. Without `onClose`, it is in a web page: it plays alone, in a loop, until the visitor takes over. */
+export function Player({ name, scene, pencil, background, start, dark, onClose }: Playing & { dark: boolean; onClose?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [views] = useState(() => viewsOf(scene));
@@ -26,12 +28,19 @@ export function Player({ name, scene, files, mediaUrl, background, start, dark, 
   const [isFilming, setIsFilming] = useState(false);
   const filming = useRef(stopFilm);
   filming.current = stopFilm;
-  const go = (step: number) => setIndex((now) => Math.min(Math.max(now + step, 0), views.length - 1));
+  const canLoop = !onClose && views.length > 1;
+  const [looping, setLooping] = useState(() => canLoop && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const shown = useRef<Promise<unknown>>(null);
+  const go = (step: number) => {
+    setLooping(false);
+    setIndex((now) => Math.min(Math.max(now + step, 0), views.length - 1));
+  };
+  const turn = () => setIndex((now) => (now + 1) % views.length);
 
   useEffect(() => {
     if (onClose) dialog.current!.showModal();
     else dialog.current!.open = true; // in the page of another site: it must not take the keyboard
-    const { fit } = (opened.current = openStage(stage.current!, scene, views, files, mediaUrl, dark));
+    const { fit } = (opened.current = openStage(stage.current!, scene, views, pencil));
     // The editor listens to the whole keyboard: without this filter, an arrow key would move the selected object and Delete would erase it.
     const onKey = (event: KeyboardEvent) => {
       event.stopPropagation();
@@ -53,7 +62,17 @@ export function Player({ name, scene, files, mediaUrl, background, start, dark, 
     };
   }, []);
 
-  useEffect(() => void opened.current!.show(index), [index]);
+  useEffect(() => void (shown.current = opened.current!.show(index)), [index]);
+
+  useEffect(() => {
+    if (!looping) return;
+    let timer = 0, stopped = false;
+    void shown.current!.then(() => { if (!stopped) timer = window.setTimeout(turn, READING); });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [index, looping]);
 
   async function film() {
     const { film } = opened.current!;
@@ -74,7 +93,7 @@ export function Player({ name, scene, files, mediaUrl, background, start, dark, 
   }
 
   return (
-    <dialog ref={dialog} className={dark ? "player dark" : "player"} style={{ background }} aria-label="Playback" onClose={onClose}>
+    <dialog ref={dialog} className={`player${dark ? " dark" : ""}${onClose ? "" : " alone"}`} tabIndex={-1} style={{ background }} aria-label="Playback" onClose={onClose}>
       <div className="screen">
         <div ref={stage} className="stage" />
       </div>
@@ -82,6 +101,7 @@ export function Player({ name, scene, files, mediaUrl, background, start, dark, 
         <button onClick={() => go(-1)} disabled={index === 0}>Previous</button>
         <output>{index + 1} / {views.length}</output>
         <button onClick={() => go(1)} disabled={index === views.length - 1}>Next</button>
+        {canLoop && <button onClick={() => { setLooping(!looping); if (!looping) turn(); }}>{looping ? "Pause" : "Play"}</button>}
         {onClose && canRecord && <button onClick={stopFilm ?? film} disabled={Boolean(stopFilm) && !isFilming}>{isFilming ? "Stop and save" : stopFilm ? "Starting…" : "Record a video"}</button>}
         {onClose && <button onClick={() => dialog.current!.close()}>Close</button>}
       </nav>

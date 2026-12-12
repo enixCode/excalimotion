@@ -9,7 +9,9 @@ import type { Doc } from "./doc.ts";
 import { FORMATS, formatOf, sizeIn } from "./formats.ts";
 import { canLink, effectOf, isObject, stepOf, twinsOf, versionsOf } from "./links.ts";
 import { dropVideo, imageId } from "./media.ts";
-import { Player, type Playing } from "./play/Player.tsx";
+import { pack } from "./play/pack.ts";
+import { openPencil } from "./play/pencil.ts";
+import { download, Player, type Playing } from "./play/Player.tsx";
 import { accessLink, embedCode, readingLink, type Space } from "./space.ts";
 import { arriveAt, canRevert, link, resize, revert, setEffect, setTiming, timingIn, unlink } from "./steps.ts";
 import { openScene } from "./sync.ts";
@@ -42,6 +44,7 @@ const shared = <T,>(values: T[]) => (new Set(values).size === 1 ? values[0] : ""
 const sizeText = ({ width, height }: ExcalidrawElement) => `${Math.round(width)} × ${Math.round(height)}`;
 
 const CLOSED = "excali-motion.timeline-closed";
+const NO_FRAME = { message: "Nothing to play: draw a frame first (key F). The animation shows the frames one after the other.", closable: true };
 
 export function Editor({ space, scene }: { space: Space; scene: string }) {
   const [problem, setProblem] = useState("");
@@ -167,7 +170,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
   }
   async function copyEmbed() {
     const token = await share();
-    if (token) await copy(embedCode(token, scene, frames[0]), "Code copied. Paste it in the HTML of your page: the animation plays there, without a password.");
+    if (token) await copy(embedCode(readingLink(token), scene, frames[0]), "Code copied. Paste it in the HTML of your page: the animation plays there, without a password.");
   }
   async function stopSharing() {
     if (!(await ask("DELETE", `${urlOf(scene)}/share`))) return;
@@ -180,8 +183,22 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
 
   function play(api: ExcalidrawImperativeAPI) {
     doc.flush();
-    if (!active) return api.setToast({ message: "Nothing to play: draw a frame first (key F). The animation shows the frames one after the other.", closable: true });
-    setPlaying({ name: scene, scene: doc.elements, files: api.getFiles(), mediaUrl, background: api.getAppState().viewBackgroundColor, start: { frame: active, step: doc.stepOfFrame(active) } });
+    if (!active) return api.setToast(NO_FRAME);
+    setPlaying({ name: scene, scene: doc.elements, pencil: openPencil(api.getFiles(), mediaUrl, theme === "dark"), background: api.getAppState().viewBackgroundColor, start: { frame: active, step: doc.stepOfFrame(active) } });
+  }
+
+  async function downloadPage() {
+    if (!api) return;
+    doc.flush();
+    if (!active) return api.setToast(NO_FRAME);
+    api.setToast({ message: "Making the page…", duration: Infinity });
+    try {
+      const file = await pack({ name: scene, scene: doc.elements, files: api.getFiles(), mediaUrl, background: api.getAppState().viewBackgroundColor, dark: theme === "dark" });
+      download(file);
+      await copy(embedCode(encodeURIComponent(file.name), scene, frames[0]), `"${file.name}" downloaded, and its code copied. Put the file next to your page, then paste the code in the HTML of your page.`);
+    } catch (error) {
+      api.setToast({ message: (error as Error).message, closable: true });
+    }
   }
 
   function show(api: ExcalidrawImperativeAPI, frame: ExcalidrawElement, step: number) {
@@ -353,6 +370,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
           <MainMenu.Separator />
           <MainMenu.Item onSelect={copyLink}>Copy the read-only link</MainMenu.Item>
           <MainMenu.Item onSelect={copyEmbed}>Copy the embed code</MainMenu.Item>
+          <MainMenu.Item onSelect={downloadPage}>Download for a website</MainMenu.Item>
           {isShared && <MainMenu.Item onSelect={stopSharing}>Stop sharing</MainMenu.Item>}
           <MainMenu.Separator />
           <MainMenu.Item

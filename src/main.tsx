@@ -4,6 +4,7 @@ import { NAME_RULE, validName } from "../server/names.ts";
 import { Editor } from "./Editor.tsx";
 import { Login } from "./Login.tsx";
 import { forgetSpace, Locked, mySpace, openAccessLink, readShared } from "./space.ts";
+import "./play/player.css";
 import { View } from "./View.tsx";
 
 const root = createRoot(document.getElementById("root")!);

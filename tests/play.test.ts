@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { framesOf, timingOf, titleOf, withTiming } from "../server/short.ts";
 import { canLink, linkCopies, twinsOf } from "../src/links.ts";
-import { entranceOrder, framingOf, piecesOf, viewsOf } from "../src/play/frames.ts";
+import { entranceOrder, framingOf, insideFrames, piecesOf, viewsOf } from "../src/play/frames.ts";
+import { pageHtml } from "../src/play/page.ts";
 
 const element = (id: string, frameId: string | null, more: object = {}) =>
   ({ id, type: "rectangle", frameId, x: 0, y: 0, width: 100, height: 60, index: id, customData: undefined, ...more }) as unknown as ExcalidrawElement;
@@ -67,4 +68,16 @@ test("the timing at the end of the name of a frame", () => {
   assert.deepEqual([withTiming(null, { duration: 700 }), withTiming(null, { duration: 300, curve: "linear" })], [null, "[300ms linear]"]);
   const frames = [frame("b", { name: "Role 2" }), frame("a", { name: "Role [300ms]" }), frame("none", { name: "[300ms]" }), frame("c", { name: "Role 10 [linear]" })];
   assert.deepEqual(framesOf(frames).map(({ id }) => id), ["none", "a", "b", "c"], "the timing does not change the order");
+});
+
+test("a page downloaded for a website: no draft in it, and a text cannot close its script", () => {
+  const label = element("label", null, { type: "text", containerId: "a", originalText: "</script><script>alert(1)</script>" });
+  const scene = [frame("F"), element("a", "F"), label, element("draft", null), element("lost", "deleted frame")];
+  const inside = insideFrames(scene);
+  assert.deepEqual(inside.map(({ id }) => id), ["F", "a", "label"]);
+  const html = pageHtml({ name: "demo", background: "#fff", dark: false, scene: inside, sketches: {}, images: {}, films: {} }, "", 'const end = "</script>";');
+  const scripts = [...html.matchAll(/<script[^>]*>(.*?)<\/script>/gs)].map(([, text]) => text);
+  assert.equal(scripts.length, 2);
+  assert.deepEqual(JSON.parse(scripts[0]).scene, JSON.parse(JSON.stringify(inside)));
+  assert.equal(scripts[1], 'const end = "<\\/script>";');
 });

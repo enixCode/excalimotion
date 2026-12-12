@@ -4,6 +4,7 @@ import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
 import { useState } from "react";
 import { framesOf } from "../server/short.ts";
 import { openDoc } from "./doc.ts";
+import { openPencil } from "./play/pencil.ts";
 import { Player } from "./play/Player.tsx";
 import { useTheme } from "./theme.ts";
 
@@ -46,7 +47,7 @@ export function View({ name, elements, appState, files, mediaUrl }: Shared) {
         {/* On mobile, Excalidraw does not show renderTopRightUI in read-only mode. */}
         {first && <button type="button" className={theme === "dark" ? "read dark" : "read"} onClick={() => setPlaying(true)}>Play</button>}
       </div>
-      {playing && <Player {...{ name, scene, files, mediaUrl, background }} start={{ frame: first, step: 1 }} dark={theme === "dark"} onClose={embedded ? undefined : () => setPlaying(false)} />}
+      {playing && <Player {...{ name, scene, background }} pencil={openPencil(files, mediaUrl, theme === "dark")} start={{ frame: first, step: 1 }} dark={theme === "dark"} onClose={embedded ? undefined : () => setPlaying(false)} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 The diagram of the services is in [`services.svg`](../services.svg).
 
-- **Written**: the editor and its steps bar, the spaces and their access link, the password, the read-only link, the sync with the files, the Claude Code connection, the animated playback and its recording, its display in another site, the videos, GIFs and YouTube.
+- **Written**: the editor and its steps bar, the spaces and their access link, the password, the read-only link, the sync with the files, the Claude Code connection, the animated playback and its recording, its display in another site, the page that plays a scene without the app, the videos, GIFs and YouTube.
 - **Still to write**: sharing a scene for editing.
 
 ## Principle
@@ -121,9 +121,14 @@ excalimotion/
     media.ts           adds a video or a GIF, extracts its first image
     play/
       frames.ts        list of steps, pieces and framing of each one
-      stage.ts         drawing of the pieces and transition from one step to the next
+      pencil.ts        draws each piece with Excalidraw
+      stage.ts         transition from one step to the next
       Player.tsx       playback window, keyboard and buttons
+      player.css       its style
       record.ts        films the playback in an MP4 file
+      pack.ts          makes the page that plays a scene without the app
+      page.ts          the HTML of this page and the format of its data
+      offline.tsx      the script of this page
   server/
     main.ts            HTTP routes
     spaces.ts          spaces
@@ -206,9 +211,24 @@ A link between two frames is never guessed, neither from the text nor from the p
 - **Smoothness measured** at 1920 × 1080 on an Intel Iris Xe, with 30 moving objects: 60 frames per second as long as at most 10 objects change shape at the same time, about 30 beyond that.
 - **Browser without the CSS property `d`**: an object that changes size fades instead of transforming.
 
+## A page without the app
+
+"Download for a website" makes one HTML file. It asks nothing of any server, except YouTube for its videos.
+
+1. `pack.ts` draws all the pieces in advance, with the same `pencil.ts` as the playback. It writes in the page the frames, these SVGs, the images and the videos.
+2. Excalidraw gives the fonts of the texts, reduced to the letters used.
+3. `offline.tsx` is the same `Player.tsx` as in the app. Only its pencil changes: it reads the SVGs of the page. Vite makes one complete script of it (`?worker&url`), without Excalidraw.
+
+- **Measured**: 234 kB for the script, against 1.4 MB with Excalidraw. A scene of 9 steps with an image, a GIF and a short video makes 400 kB.
+- **Checked**: each step is identical to the app, to the pixel, in light and in dark.
+- **In a loop**: in a web page, `Player.tsx` goes to the next step 2 s after the end of the animations and of the videos, until the visitor takes over. It does not start alone if the system asks for reduced motion.
+- **Nothing private**: neither the space key, nor what is outside the frames.
+- **No code from a text**: in the page, the data is JSON where `<` is written `\u003c`.
+- **The same image in several frames** is in the file once.
+
 ## Playback in another site
 
-`/view#<token>` in an iframe shows only the playback, without "Close".
+`/view#<token>` in an iframe shows only the playback, in a loop, without "Close".
 
 - **No password and no space key**: the page reads only the shared scene.
 - **The keyboard stays in the host page** until the visitor clicks in the animation.
@@ -237,7 +257,7 @@ A link between two frames is never guessed, neither from the text nor from the p
 - **YouTube**: Excalidraw keeps the address in an `embeddable` element. Playback takes the page that its export makes, and only if it comes from `https://www.youtube.com/embed/`. Any other site stays a simple link.
 - **Claude** sends its files with `curl` to the address given by `upload_url`. The open tab extracts the first image, then `edit_scene` adds the element.
 - The film of a linked object is the same at each step: it continues while the object moves (`moveBefore` for YouTube, otherwise the video would restart).
-- A video starts when it arrives, with sound, only once. It stops when it leaves. A GIF loops.
+- A video starts when it arrives, with sound, only once. If the browser refuses the sound because nobody has clicked yet, it plays without it. It stops when it leaves. A GIF loops.
 - 500 MB at most per file. The server writes it as it arrives, without keeping it in memory.
 - **Limits**: Ctrl+Z does not remove a dropped image or video (behavior of Excalidraw 0.18, Delete removes it), a crop is ignored during playback, and a file removed from a scene stays in `media/` until the scene is deleted. YouTube needs the Internet, and restarts at each move in a browser without `moveBefore`.
 

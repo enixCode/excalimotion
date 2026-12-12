@@ -1,16 +1,14 @@
-// Goes from one step to the next, then from one frame to the next. Excalidraw draws each piece in SVG, the browser animates it (Web Animations). Nothing is written in the scene.
-import { exportToSvg, getCommonBounds } from "@excalidraw/excalidraw";
+// Goes from one step to the next, then from one frame to the next. The pencil draws each piece in SVG, the browser animates it (Web Animations). Nothing is written in the scene.
 import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFiles } from "@excalidraw/excalidraw/types";
-import { isFilm } from "../../server/names.ts";
 import type { Timing } from "../../server/short.ts";
 import { effectOf } from "../links.ts";
 import { timingIn } from "../steps.ts";
 import { type Box, entranceOrder, framingOf, type Piece, piecesOf, type View } from "./frames.ts";
+import type { FilmSource, Pencil } from "./pencil.ts";
 
 type Film = HTMLVideoElement | HTMLImageElement | HTMLIFrameElement;
 /** A drawn piece. A film (video, GIF, YouTube) has an empty frame, filled when it is on screen. */
-type Drawn = Piece & { node: SVGSVGElement | HTMLElement; box: Box; film?: Film };
+type Drawn = Piece & { node: SVGSVGElement | HTMLElement; box: Box; bounds: readonly number[]; film?: Film };
 
 const EASINGS = { linear: "linear", easeIn: "ease-in", easeOut: "ease-out", easeInOut: "ease-in-out" };
 /** `moves` for what goes from one place to another, `enters` for what appears. */
@@ -146,46 +144,52 @@ function change(a: Drawn, b: Drawn, effects: Effects) {
 const insert = (parent: Element, child: Element, next: Node | null = null) =>
   child.isConnected && "moveBefore" in parent ? parent.moveBefore(child, next) : parent.insertBefore(child, next);
 
-export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[], views: readonly View[], files: BinaryFiles, mediaUrl: string, dark: boolean) {
-  const drawings = new Map<ExcalidrawElement, Promise<Pick<Drawn, "node" | "box" | "film">>>();
-  const films = new Map<string, Promise<Film | undefined>>();
-  const seeds = new Map<string, number>();
+function openFilm({ kind, src, poster }: FilmSource): Film {
+  if (kind === "youtube") {
+    const page = document.createElement("iframe");
+    page.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-popups");
+    // YouTube refuses to play without the address of the site. It receives only its start, without the name of the scene.
+    return Object.assign(page, { title: "YouTube", src, allow: "autoplay; encrypted-media", allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin" });
+  }
+  if (kind === "video") return Object.assign(document.createElement("video"), { poster, preload: "auto", playsInline: true, src });
+  const gif = new Image();
+  gif.onerror = () => { gif.onerror = null; gif.src = poster; }; // file missing: the first frame stays
+  gif.src = src;
+  return gif;
+}
+
+/** Plays a video from its start. Answers at its end, or at once if it cannot play. */
+const play = (film: HTMLVideoElement) =>
+  new Promise<unknown>((over) => {
+    Object.assign(film, { currentTime: 0, muted: false, onended: over, onerror: over });
+    film.play().catch(({ name }: DOMException) => {
+      if (name !== "NotAllowedError") return over(name);
+      film.muted = true; // the browser refuses the sound as long as the visitor has not clicked
+      film.play().catch(over);
+    });
+  });
+
+export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[], views: readonly View[], pencil: Pencil) {
+  const drawings = new Map<ExcalidrawElement, Promise<Omit<Drawn, keyof Piece>>>();
+  const films = new Map<string, Film>();
+  const ends = new Map<Film, Promise<unknown>>();
   let shown = new Map<string, Drawn>();
   let framing: Box | undefined;
   let last = 0;
   let filling = 0.94; // the part of the screen that the framing takes
   const passing = () => stage.getAnimations({ subtree: true }).filter((animation) => animation.id !== LOOP);
 
-  async function openFilm(object: ExcalidrawElement): Promise<Film | undefined> {
-    if (object.type === "embeddable") {
-      const svg = await exportToSvg({ elements: [object as Parameters<typeof exportToSvg>[0]["elements"][0]], files: null, renderEmbeddables: true, skipInliningFonts: true });
-      const page = svg.querySelector("iframe");
-      if (!page?.src.startsWith("https://www.youtube.com/embed/")) return; // another site is never opened: it stays a link
-      page.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-popups");
-      // YouTube refuses to play without the address of the site. It receives only its start, without the name of the scene.
-      return Object.assign(page, { title: "YouTube", src: `${page.src}&autoplay=1`, allow: "autoplay; encrypted-media", referrerPolicy: "strict-origin-when-cross-origin" });
-    }
-    if (object.type !== "image" || !isFilm(object.fileId)) return;
-    const image = files[object.fileId]?.dataURL ?? "", src = `${mediaUrl}/${object.fileId}`;
-    if (!object.fileId.endsWith(".gif")) return Object.assign(document.createElement("video"), { poster: image, preload: "auto", playsInline: true, src });
-    const gif = new Image();
-    gif.onerror = () => { gif.onerror = null; gif.src = image; }; // file missing: the first frame stays
-    gif.src = src;
-    return gif;
-  }
-
   /** The linked copies of an object have the same film: it continues while they replace each other. */
-  function filmOf({ key, object }: Piece) {
+  function filmOf({ key, object }: Piece, source: FilmSource) {
     const id = `${key} ${object.type === "image" ? object.fileId : object.link}`;
-    if (!films.has(id)) films.set(id, openFilm(object));
+    if (!films.has(id)) films.set(id, openFilm(source));
     return films.get(id)!;
   }
 
   /** Puts the film in the frame of its piece, and starts it if the object has just arrived. */
-  function project({ film, node, elements, object }: Drawn, before?: Drawn) {
+  function project({ film, node, bounds: [left, top], object }: Drawn, before?: Drawn) {
     if (!film) return;
     const { x, y, width, height, angle, opacity, roundness } = object;
-    const [left, top] = getCommonBounds(elements);
     // shortcut: a video cropped in the editor plays in full, to fix if the cropping is used.
     Object.assign(film.style, {
       left: `${x - left}px`, top: `${y - top}px`, width: `${width}px`, height: `${height}px`,
@@ -193,38 +197,26 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       borderRadius: roundness ? `${Math.min(32, width / 4, height / 4)}px` : "0",
     });
     insert(node, film);
-    if (film instanceof HTMLVideoElement && before?.film !== film) {
-      film.currentTime = 0;
-      film.play().catch(() => {}); // the browser may refuse the sound: the first frame stays
-    }
+    if (before?.film === film) return;
+    if (film instanceof HTMLVideoElement) ends.set(film, play(film));
+    if (film instanceof HTMLIFrameElement) ends.set(film, new Promise(() => {})); // YouTube does not say when it ends
   }
 
   async function draw(piece: Piece, frame: ExcalidrawElement) {
-    const [left, top, right, bottom] = getCommonBounds(piece.elements);
+    const sketch = await pencil(piece);
+    const { bounds } = sketch;
+    const [left, top, right, bottom] = bounds;
     const box = { x: left - frame.x, y: top - frame.y, width: right - left, height: bottom - top };
     const at = { left: `${box.x}px`, top: `${box.y}px` };
-    const { object } = piece;
-    const film = await filmOf(piece);
-    if (film) {
+    if (sketch.film) {
       const node = document.createElement("div");
       Object.assign(node.style, at, { width: `${box.width}px`, height: `${box.height}px` });
-      return { node, box, film };
+      return { node, box, bounds, film: filmOf(piece, sketch.film) };
     }
-    // A copy does not have the same wobble as its original. Here it keeps it: only what really changes moves.
-    const seed = seeds.get(piece.key) ?? object.seed;
-    seeds.set(piece.key, seed);
-    const strokeStyle = effectOf(object) === "flow" && object.strokeStyle === "solid" ? { strokeStyle: "dashed" } : {};
-    const svg = await exportToSvg({
-      elements: piece.elements.map((element) => ({ ...element, ...strokeStyle, seed })) as Parameters<typeof exportToSvg>[0]["elements"],
-      files,
-      exportPadding: 0,
-      skipInliningFonts: true, // the page already has the fonts
-      appState: { exportBackground: false, exportWithDarkMode: dark },
-    });
-    svg.removeAttribute("filter"); // the dark theme is applied only once, to the whole page (see .player.dark)
+    const { svg } = sketch;
     Object.assign(svg.style, at);
-    if (object.type === "arrow") addLoop(svg, object);
-    return { node: svg, box };
+    if (piece.object.type === "arrow") addLoop(svg, piece.object);
+    return { node: svg, box, bounds };
   }
 
   /** Each piece is drawn only once, even if it stays for several steps. */
@@ -258,6 +250,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     fit();
   }
 
+  /** Answers when the step is over: its animations, then its videos. */
   async function show(index: number) {
     const turn = ++last;
     const { frame } = views[index];
@@ -276,9 +269,12 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     framing = framingOf(scene, views[index]);
     Object.assign(stage.style, { width: `${frame.width}px`, height: `${frame.height}px` });
     const to = fit();
-    // The next step is drawn in advance, once the animation is finished.
-    const prepareNext = () => void (turn === last && views[index + 1] && drawingOf(views[index + 1]));
-    if (first) return prepareNext();
+    const finish = async () => {
+      await Promise.allSettled(passing().map((animation) => animation.finished));
+      if (turn === last && views[index + 1]) void drawingOf(views[index + 1]); // in advance
+      await Promise.all(pieces.map(({ film }) => film && ends.get(film)));
+    };
+    if (first) return finish();
     const effects = effectsOf(timingIn(frame));
     stage.animate({ transform: [from, to] }, effects.moves);
 
@@ -304,7 +300,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     }
     const order = entranceOrder([...entering]);
     for (const piece of entering) enter(piece, (order.indexOf(piece.object) / order.length) * effects.cascade, effects);
-    Promise.allSettled(passing().map((animation) => animation.finished)).then(prepareNext);
+    return finish();
   }
 
   return { show, fit, film };

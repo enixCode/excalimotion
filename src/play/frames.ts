@@ -15,6 +15,13 @@ const stepsOf = (scene: Elements, frame: ExcalidrawElement) =>
 /** The whole playback: the steps of each frame, except those where nothing changes. */
 export const viewsOf = (scene: Elements): View[] => framesOf(scene).flatMap((frame) => stepsOf(scene, frame).map((step) => ({ frame, step })));
 
+/** The frames and what they contain, without the drafts around them. */
+export function insideFrames(scene: Elements) {
+  const frames = new Set<string | null>(framesOf(scene).map(({ id }) => id));
+  const inside = new Set<string | null>(scene.filter(({ id, frameId }) => frames.has(id) || frames.has(frameId)).map(({ id }) => id));
+  return scene.filter((element) => inside.has(element.id) || (element.type === "text" && inside.has(element.containerId)));
+}
+
 /** A rectangle named "camera" is not drawn: it gives the framing. The old text "caméra" still works, because existing drawings use it. */
 function isCamera(scene: Elements, object: ExcalidrawElement) {
   const label = object.type === "rectangle" && labelOf(scene, object);
