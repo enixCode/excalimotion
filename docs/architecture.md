@@ -114,6 +114,7 @@ excali-motion/
     mcp.ts             outils de Claude Code
     jobs.ts            demande un travail aux onglets ouverts
     short.ts           format court lu par Claude
+    check.ts           défauts de placement signalés à Claude
     grid.ts            grille numérotée, partagée avec la page
   tests/
   spaces/
@@ -155,9 +156,9 @@ claude mcp add --scope user --transport http excali-motion http://localhost:8095
 | Outil | Ce que Claude obtient |
 |---|---|
 | `list_scenes` | Les scènes de l'espace et leurs frames |
-| `read_scene` | Les éléments d'une frame ou de toute la scène, en version courte : identifiant, clé, type, texte, position dans la frame |
-| `edit_scene` | Ajouter, modifier ou supprimer des boîtes, textes, flèches et frames, sans JSON Excalidraw |
-| `view_scene` | L'image d'une frame ou de toute la scène, pour vérifier le résultat |
+| `read_scene` | Les éléments d'une frame, un par ligne : identifiant, type, texte, position dans la frame, taille, style. Sans frame précisée : les textes de chaque frame |
+| `edit_scene` | Ajouter, modifier ou supprimer des boîtes, textes, flèches et frames, sans JSON Excalidraw. La réponse donne seulement les valeurs calculées par l'éditeur et les défauts de placement |
+| `view_scene` | L'image PNG d'une frame ou de toute la scène. Réservée aux cas que le calcul ne voit pas : frame très chargée, photo, dessin à main levée |
 
 Règles de `edit_scene` :
 
@@ -165,6 +166,14 @@ Règles de `edit_scene` :
 - Une demande est appliquée en entier, ou pas du tout si une partie est fausse.
 - Une flèche reliée (`from`, `to`) suit ses éléments. Le texte d'une boîte reste centré.
 - La même `key` dans deux frames désigne le même objet pour l'animation.
+
+Défauts signalés, sur les éléments changés seulement. Ce sont des avertissements : le dessin est toujours fait comme demandé.
+
+| Signalé | Pas signalé, car souvent voulu |
+|---|---|
+| Un élément touche ou dépasse le bord de sa frame | Un fond qui remplit toute la frame |
+| Deux textes se superposent | Des boîtes qui se chevauchent |
+| Deux boîtes sont décalées de 1 à 5 px | Une flèche qui passe sur des boîtes |
 
 ## Grille numérotée
 

@@ -1,21 +1,22 @@
-// Le format court que Claude lit : un élément par objet, texte inclus, position relative à sa frame. Utilisé par le serveur et par la page.
-type Loose = Record<string, any>;
+// Le format court que Claude lit : un élément par ligne, texte inclus, position relative à sa frame. Utilisé par le serveur et par la page.
+export type Loose = Record<string, any>;
 
 const round = (value: number) => Math.round(value * 10) / 10;
 const unless = <T>(value: T, usual: T) => (value === usual ? undefined : value);
 
-/** L'ordre de lecture des frames : 2 avant 10. */
-const byName = (a: Loose, b: Loose) => (a.name ?? "").localeCompare(b.name ?? "", "fr", { numeric: true });
+/** Les frames dans l'ordre de lecture : 2 avant 10. */
+export const framesOf = <T extends Loose>(elements: readonly T[]) =>
+  elements.filter((element) => element.type === "frame").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "fr", { numeric: true }));
 
 /** Une frame, par son identifiant ou par son nom. */
 export function findFrame<T extends Loose>(elements: readonly T[], ref: string): T {
-  const frames = elements.filter((element) => element.type === "frame").sort(byName);
+  const frames = framesOf(elements);
   const frame = frames.find((f) => f.id === ref) ?? frames.find((f) => f.name === ref);
   if (!frame) throw new Error(`No frame "${ref}". Frames of this scene: ${frames.map((f) => `"${f.name ?? f.id}"`).join(", ") || "none"}.`);
   return frame;
 }
 
-export function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loose {
+function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loose {
   const frame = scene.get(element.frameId) ?? { x: 0, y: 0 };
   const label = element.type === "text" ? element : [...scene.values()].find((e) => e.type === "text" && e.containerId === element.id);
   const end = element.type === "arrow" ? element.points.at(-1) : [element.width, element.height];
@@ -39,16 +40,38 @@ export function shorten(element: Loose, scene: ReadonlyMap<string, Loose>): Loos
   };
 }
 
-/** Les frames dans l'ordre de lecture, avec leurs éléments, puis ce qui est hors des frames. */
-export function shortScene(elements: readonly Loose[], ref?: string) {
+// Un mot avec une espace ou un signe égal resterait ambigu sans guillemets.
+const word = (value: unknown) => (/^[^\s"=]+$/.test(String(value)) ? value : JSON.stringify(value));
+
+/** Les champs portent les mêmes noms que dans edit_scene : Claude peut les recopier. */
+function line(element: Loose, scene: ReadonlyMap<string, Loose>) {
+  const { id, type, name, text = name, x, y, width, height, ...rest } = shorten(element, scene);
+  const others = Object.entries(rest).flatMap(([field, value]) => (value === undefined ? [] : `${field}=${word(value)}`));
+  return [word(id), type, ...(text ? [JSON.stringify(text)] : []), `${x},${y}`, `${width}x${height}`, ...others].join(" ");
+}
+
+/** Une frame avec ses éléments. Sans frame demandée : les textes de chaque frame, puis ce qui est hors des frames. */
+export function describeScene(elements: readonly Loose[], ref?: string) {
   const scene = new Map(elements.map((element) => [element.id as string, element]));
   const inside = (frameId?: string) =>
-    elements
-      .filter((e) => e.type !== "frame" && !e.containerId && (frameId ? e.frameId === frameId : !scene.has(e.frameId)))
-      .map((e) => shorten(e, scene));
-  const frames = ref === undefined ? elements.filter((e) => e.type === "frame").sort(byName) : [findFrame(elements, ref)];
-  return {
-    frames: frames.map((f) => ({ id: f.id, name: f.name, x: round(f.x), y: round(f.y), width: round(f.width), height: round(f.height), elements: inside(f.id) })),
-    outsideFrames: ref === undefined ? inside() : undefined,
-  };
+    elements.filter((e) => e.type !== "frame" && !e.containerId && (frameId ? e.frameId === frameId : !scene.has(e.frameId)));
+  if (ref !== undefined) {
+    const frame = findFrame(elements, ref);
+    return [frame, ...inside(frame.id)].map((element) => line(element, scene)).join("\n");
+  }
+  const texts = (frame: Loose) => inside(frame.id).flatMap((element) => shorten(element, scene).text ?? []).map((text) => JSON.stringify(text));
+  const outside = inside().map((element) => line(element, scene));
+  return [
+    ...framesOf(elements).map((frame) => `${word(frame.id)} frame ${JSON.stringify(frame.name ?? "")}: ${texts(frame).join(", ") || "no text"}`),
+    ...(outside.length ? ["Outside frames:", ...outside] : []),
+  ].join("\n") || "Empty scene.";
+}
+
+/** Ce que l'éditeur a calculé et que Claude ne sait pas : une taille ajustée au texte, la place d'une nouvelle frame. */
+export function computed(sent: Loose, before: ReadonlyMap<string, Loose>, now: ReadonlyMap<string, Loose>): string[] {
+  const element = now.get(sent.id), old = before.get(sent.id);
+  if (!element || element.type === "arrow") return [];
+  const after = shorten(element, now), previous = old && shorten(old, before);
+  const fields = ["x", "y", "width", "height"].filter((field) => after[field] !== sent[field] && after[field] !== previous?.[field]);
+  return fields.length ? [`${word(sent.id)} got ${fields.map((field) => `${field}=${after[field]}`).join(" ")}`] : [];
 }

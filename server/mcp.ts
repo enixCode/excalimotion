@@ -1,11 +1,12 @@
 // Les outils de Claude Code. Lire se fait ici, modifier et dessiner se font dans un onglet ouvert (voir jobs.ts).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { misplaced } from "./check.ts";
 import { GRID_RULE } from "./grid.ts";
 import { ask } from "./jobs.ts";
 import { NAME_RULE, validName } from "./names.ts";
 import { Change, sceneIn } from "./scenes.ts";
-import { shorten, shortScene } from "./short.ts";
+import { computed, describeScene, framesOf } from "./short.ts";
 import { listScenes } from "./spaces.ts";
 
 const Item = z.object({
@@ -35,12 +36,12 @@ export type Item = z.infer<typeof Item>;
 export type Edit = z.infer<typeof Edit>;
 
 const scene = z.string().refine(validName, NAME_RULE).describe("Name of the scene, as given by list_scenes.");
-const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data) }] });
+const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
 function toolsFor(folder: string, origin: string) {
   const server = new McpServer(
     { name: "excali-motion", version: "0.1.0" },
-    { instructions: `Excalidraw scenes of the user. A scene holds frames, and each frame is one step of an animation. The user sees your edits live and can undo them. After an edit, check the result with view_scene. ${GRID_RULE}` },
+    { instructions: `Excalidraw scenes of the user. A scene holds frames, and each frame is one step of an animation. The user sees your edits live and can undo them. After an edit, fix the warnings of edit_scene, unless the user asked for that placement. An image costs many tokens: use view_scene only if the user asks, or for a crowded frame, a photo or a freehand drawing. ${GRID_RULE}` },
   );
   const tabsOf = (name: string) => {
     const { tabs } = sceneIn(folder, name);
@@ -53,44 +54,49 @@ function toolsFor(folder: string, origin: string) {
     { description: "List the scenes of the user and the frames of each scene.", annotations: { readOnlyHint: true } },
     async () =>
       reply(
-        listScenes(folder).map((name) => {
-          try {
-            return { name, frames: shortScene(sceneIn(folder, name).read()).frames.map((frame) => frame.name) };
-          } catch (error) {
-            return { name, error: (error as Error).message };
-          }
-        }),
+        listScenes(folder)
+          .map((name) => {
+            try {
+              return `${name}: ${framesOf(sceneIn(folder, name).read()).map((frame) => JSON.stringify(frame.name ?? frame.id)).join(", ") || "no frame"}`;
+            } catch (error) {
+              return `${name}: ${(error as Error).message}`;
+            }
+          })
+          .join("\n") || "No scene.",
       ),
   );
 
   server.registerTool(
     "read_scene",
     {
-      description: "Read the elements of a scene, or of one frame. Positions are relative to the frame, in pixels.",
-      inputSchema: z.object({ scene, frame: z.string().optional().describe("Id or name of one frame. Omit it to read the whole scene.") }),
+      description: "Read the elements of one frame, one per line: id, type, text, x,y, widthxheight, then the same fields as edit_scene. Positions are relative to the frame, in pixels.",
+      inputSchema: z.object({ scene, frame: z.string().optional().describe("Id or name of one frame. Omit it to get only the texts of each frame, and the elements outside frames.") }),
       annotations: { readOnlyHint: true },
     },
-    async ({ scene, frame }) => reply(shortScene(sceneIn(folder, scene).read(), frame)),
+    async ({ scene, frame }) => reply(describeScene(sceneIn(folder, scene).read(), frame)),
   );
 
   server.registerTool(
     "edit_scene",
     {
-      description: "Add, modify or remove shapes, texts, arrows and frames. All changes apply together, or none if one is wrong. Use arrows with from and to instead of coordinates.",
+      description: "Add, modify or remove shapes, texts, arrows and frames. All changes apply together, or none if one is wrong. Use arrows with from and to instead of coordinates. The reply gives only what the editor computed, such as a size that fits a text, and warnings about misplaced elements.",
       inputSchema: Edit.extend({ scene }),
     },
     async ({ scene, ...edit }) => {
       const tabs = tabsOf(scene);
+      const byId = () => new Map(sceneIn(folder, scene).read().map((element) => [element.id, element]));
+      const before = byId();
       sceneIn(folder, scene).apply(Change.parse({ elements: await ask(tabs, { type: "edit", edit }) }), "tool");
-      const now = new Map(sceneIn(folder, scene).read().map((element) => [element.id, element]));
-      return reply({ set: edit.set.flatMap(({ id }) => now.get(id) ?? []).map((element) => shorten(element, now)), removed: edit.remove });
+      const now = byId();
+      const warnings = misplaced([...now.values()], edit.set.map(({ id }) => id));
+      return reply(["Done.", ...edit.set.flatMap((item) => computed(item, before, now)), ...warnings.map((warning) => `Warning: ${warning}`)].join("\n"));
     },
   );
 
   server.registerTool(
     "view_scene",
     {
-      description: "See a frame, or the whole scene, as an image.",
+      description: "See a frame, or the whole scene, as an image. Rarely needed: edit_scene already warns about misplaced elements.",
       inputSchema: z.object({ scene, frame: z.string().optional().describe("Id or name of one frame. Omit it to see the whole scene.") }),
       annotations: { readOnlyHint: true },
     },
