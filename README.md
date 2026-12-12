@@ -1,93 +1,71 @@
 # excali-motion
 
-L'éditeur Excalidraw sur ton PC, avec une animation étape par étape, pour les visuels de tes cours.
+Dessine dans Excalidraw, ajoute des étapes, clique « Lire » : ton schéma s'anime. Pour un cours, une présentation ou une vidéo.
 
-![L'éditeur à l'étape 2. En bas, les étapes. En orange, ce qui change](docs/editor.png)
+![Une question part de l'utilisateur, passe par l'agent, le LLM et l'outil, puis la réponse revient](docs/demo.gif)
 
-## Lancer
+- **L'éditeur Excalidraw complet**, en français, avec une barre d'étapes en bas.
+- **Une animation sans réglage** : tu déplaces un objet à l'étape suivante, et il glisse jusqu'à sa nouvelle place.
+- **Des flèches animées** : elles se dessinent, défilent en pointillés, ou un point les parcourt.
+- **Des vidéos, des GIF et YouTube** dans le dessin, qui démarrent à leur étape.
+- **Un lien de lecture** pour montrer une scène sans permettre de la changer.
+- **Claude Code** peut dessiner et animer à ta place, pendant que tu regardes.
+- **Tes dessins restent sur ton PC** : ni compte, ni service en ligne.
 
-Il faut seulement Docker.
+## Installer
+
+Il faut [Docker](https://docs.docker.com/get-started/get-docker/) et Git.
 
 ```
+git clone https://github.com/enixCode/excali-motion.git
+cd excali-motion
 docker compose up -d --build
 ```
 
-Ouvre ensuite http://localhost:8095.
+Ouvre http://localhost:8095. Une scène d'exemple t'attend : clique « Lire ».
 
-## Animer
+| Tu veux | Dans le dossier du projet |
+|---|---|
+| Arrêter l'app | `docker compose down` |
+| La mettre à jour | `git pull`, puis `docker compose up -d --build` |
+| Sauvegarder tes scènes | Copie le dossier `spaces/` |
 
-Une frame contient une ou plusieurs étapes. La lecture montre toutes les étapes d'une frame, puis passe à la frame suivante.
+## Ta première animation
 
 1. Dessine une frame (touche F) et ce qu'elle contient. C'est l'étape 1.
 2. Dans la barre du bas, clique « Ajouter une étape ». Elle garde tout ce qui est affiché.
-3. Déplace, recolore, ajoute ou supprime ce que tu veux. Les étapes d'avant ne bougent pas.
-4. Clique « Lire ». Flèches du clavier pour avancer et reculer, Échap pour revenir au dessin.
+3. Déplace, recolore, ajoute ou supprime ce que tu veux. L'étape 1 ne bouge pas.
+4. Clique « Lire ». Les flèches du clavier avancent et reculent, Échap revient au dessin.
 
-![La lecture, à l'étape 4](docs/play.png)
+![L'éditeur à l'étape 2. En bas, les étapes. En orange, ce qui change](docs/editor.png)
 
-| Tu veux | Tu fais |
-|---|---|
-| Voir ou changer une étape | Clique sa vignette dans la barre du bas |
-| Voir ce qui change | Regarde l'orange : ancienne place en pointillé, contour pour ce qui arrive, barre pour ce qui part |
-| Corriger un objet à toutes les étapes | Change-le à l'étape 1. Les étapes suivantes suivent, sauf pour ce qu'elles changent déjà |
-| Remettre un objet comme à l'étape d'avant | Choisis-le, puis « Annuler le changement » en haut à droite |
-| Faire arriver un objet à une autre étape | Choisis-le, puis change « Arrive à l'étape » |
-| Animer une flèche | Choisis-la, puis « Effet » : se dessine, fondu, pointillés qui défilent, point qui parcourt |
-| Montrer une vidéo ou un GIF | Glisse le fichier MP4, WebM ou GIF dans la frame. Le dessin montre sa première image, et il démarre quand son étape arrive |
-| Montrer une vidéo YouTube | Copie son adresse et colle-la dans le dessin avec Ctrl+V. Elle démarre aussi quand son étape arrive |
-| Zoomer sur une partie | Dessine un rectangle qui contient le texte « caméra » : il est caché, et la vue se cadre sur lui |
-| Choisir un format : ordinateur, téléphone, carré, projecteur | Clique le bord de la frame, puis change « Format » en haut à droite. Le dessin ne bouge pas : replace ce qui dépasse |
-| Donner à une frame la taille d'une autre | Choisis la frame, puis « Même taille que » |
-| Taper une taille exacte | Choisis la frame, puis Alt+/ : change W (largeur) et H (hauteur) |
-| Changer toute la vue | Choisis la frame et duplique-la avec Ctrl+D, puis change la copie |
-| Gagner de la place | Clique « Étapes » pour replier la barre |
+L'orange montre ce qui change à l'étape affichée. Il n'apparaît pas à la lecture.
 
-Les frames se lisent dans l'ordre de leurs noms : 01, 02, 03. Une frame dupliquée est une copie de l'étape affichée : un changement fait ensuite dans l'une ne passe pas dans l'autre.
-
-**D'une frame à l'autre** :
-
-- Un objet lié glisse, change de taille et de couleur. Un objet sans lien apparaît ou disparaît en fondu.
-- Dupliquer une frame crée les liens. Dupliquer un objet seul donne un nouvel objet, sans lien.
-- **Voir un lien** : choisis un objet, ses copies liées sont entourées.
-- **Lier à la main** : choisis un objet, puis Maj+clic sur un autre, dans une autre frame, et clique « Lier ».
-- **Retirer un lien** : choisis l'objet et clique « Délier ».
-
-La lecture ne modifie jamais ton dessin.
+Formats, zoom, liens entre deux frames, vidéos : tout est dans le [guide](docs/guide.md).
 
 ## Partager
 
-Menu, puis « Copier le lien de lecture ». La personne qui l'ouvre voit la présentation, puis le dessin. Elle ne peut rien changer et n'a pas besoin de mot de passe.
+Menu, puis « Copier le lien de lecture ». La personne voit la présentation, puis le dessin, sans rien pouvoir changer. « Arrêter le partage » coupe le lien.
 
-- Elle voit tes changements quand elle recharge la page.
-- « Arrêter le partage », dans le même menu, coupe le lien.
-- L'app répond seulement sur ce PC : le lien ne marche pas encore sur une autre machine.
+## Dessiner avec Claude Code
 
-## Mettre un mot de passe
+1. Menu, puis « Connecter Claude Code » : une commande est copiée.
+2. Colle-la dans un terminal, puis relance Claude Code.
+3. Garde la scène ouverte dans un onglet et demande, par exemple : « Dans la scène demo, ajoute une frame qui explique le RAG en 4 étapes. »
 
-1. Dans le dossier du projet, crée un fichier `.env` avec cette ligne :
+Ctrl+Z annule ce que Claude a fait.
 
-	```
-	APP_PASSWORD='ton mot de passe'
-	```
+## À savoir
 
-2. Relance `docker compose up -d`.
+- **L'app répond seulement sur ton PC**, et un lien de lecture aussi. Elle n'est pas prête pour une mise en ligne : il manque HTTPS.
+- **Tes scènes et tes vidéos prennent 10 Go au plus**, une limite que tu peux [changer](docs/guide.md#changer-la-limite-de-place).
+- **Plusieurs personnes sur ce PC** : mets un [mot de passe](docs/guide.md#mettre-un-mot-de-passe).
+- **Ton lien d'accès** (menu, « Copier mon lien d'accès ») : garde-le, car lui seul rend tes scènes dans un autre navigateur.
+- **Une scène reçue de quelqu'un** peut contenir un texte écrit pour tromper Claude. Regarde-la avant de le faire travailler dessus.
 
-Chaque navigateur le demande une fois, puis tous les 30 jours. Changer le mot de passe ferme tous les navigateurs ouverts. Les liens de lecture et Claude Code marchent sans lui.
+## En savoir plus
 
-## Ce que tu peux faire
+- [Guide](docs/guide.md) : tous les gestes, le mot de passe, le dépannage.
+- [Architecture](docs/architecture.md) : le fonctionnement interne, les choix et les limites.
 
-- **Dessiner** avec l'éditeur Excalidraw complet, en français, en thème clair ou sombre selon ton système.
-- **Ne jamais enregistrer** : chaque modification est sauvegardée toute seule.
-- **Garder une copie** : Ctrl+S télécharge la scène avec toutes ses étapes. « Ouvrir » la remet à la place du dessin.
-- **Avoir plusieurs scènes** : menu, puis « Nouvelle scène… ». La croix à côté d'un nom supprime la scène pour toujours.
-- **Garder tes scènes pour toi** : chaque navigateur a son propre espace, sans compte.
-- **Retrouver ton espace dans un autre navigateur** : menu, puis « Copier mon lien d'accès ». Garde ce lien, car lui seul rend l'accès à tes scènes.
-- **Demander à Claude Code de dessiner et d'animer** : menu, puis « Connecter Claude Code », et colle la commande dans un terminal. Garde la scène ouverte dans un onglet pendant que Claude travaille.
-- **Lui faire ajouter des médias** : donne-lui le chemin d'une image, d'un GIF ou d'une vidéo, ou une adresse YouTube.
-- **Modifier une scène avec un autre outil** : l'éditeur ouvert se met à jour tout seul, et Ctrl+Z annule le changement.
-
-Tes scènes sont dans le dossier `spaces/`. Copie ce dossier pour les sauvegarder.
-
-**Scène reçue de quelqu'un** : elle peut contenir des textes écrits pour tromper Claude. Regarde-la avant de lui demander de travailler dessus.
-
-Le fonctionnement interne est décrit dans [`docs/architecture.md`](docs/architecture.md).
+Projet indépendant, construit avec [Excalidraw](https://github.com/excalidraw/excalidraw) et sans lien avec son équipe.
