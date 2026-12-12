@@ -3,7 +3,7 @@
 Le schéma des services est dans [`services.svg`](../services.svg).
 
 - **Écrit** : l'éditeur et sa barre d'étapes, les espaces et leur lien d'accès, le mot de passe, le lien de lecture, la synchronisation avec les fichiers, la connexion de Claude Code, la lecture animée, les vidéos, les GIF et YouTube.
-- **Reste à écrire** : la lecture dans une iframe, le partage d'une scène en modification, la limite de place par espace, l'export vidéo.
+- **Reste à écrire** : la lecture dans une iframe, le partage d'une scène en modification, l'export vidéo.
 
 ## Principe
 
@@ -125,6 +125,7 @@ excali-motion/
     main.ts            routes HTTP
     spaces.ts          espaces
     shares.ts          liens de lecture
+    room.ts            limite de place sur le disque
     names.ts           noms de scène et de fichier permis
     media.ts           enregistre les fichiers, donne à Claude une adresse d'envoi
     scenes.ts          fichiers, fusion, surveillance
@@ -213,7 +214,7 @@ Un lien entre deux frames n'est jamais deviné, ni par le texte ni par la positi
 - Le film d'un objet lié est le même à chaque étape : il continue pendant que l'objet se déplace (`moveBefore` pour YouTube, sinon la vidéo recommencerait).
 - Une vidéo démarre quand elle arrive, avec le son, une seule fois. Elle s'arrête quand elle sort. Un GIF tourne en boucle.
 - 500 Mo au plus par fichier. Le serveur l'écrit au fur et à mesure, sans le garder en mémoire.
-- **Limites** : Ctrl+Z ne retire pas une image ou une vidéo déposée (comportement d'Excalidraw 0.18, Suppr la retire), un recadrage est ignoré à la lecture, et un fichier retiré des scènes reste dans `media/`. YouTube demande Internet, et recommence à chaque déplacement dans un navigateur sans `moveBefore`.
+- **Limites** : Ctrl+Z ne retire pas une image ou une vidéo déposée (comportement d'Excalidraw 0.18, Suppr la retire), un recadrage est ignoré à la lecture, et un fichier retiré d'une scène reste dans `media/` jusqu'à la suppression de la scène. YouTube demande Internet, et recommence à chaque déplacement dans un navigateur sans `moveBefore`.
 
 ## Sécurité des fichiers
 
@@ -226,8 +227,9 @@ Un lien entre deux frames n'est jamais deviné, ni par le texte ni par la positi
 | Clé de l'espace vue par Claude pendant un envoi | Adresse d'envoi à part, valable 10 minutes, qui ne permet de rien lire |
 | Site web qui appelle le serveur local | Port limité à ce PC, nom de domaine vérifié, aucun droit donné aux autres sites |
 | Adresse piégée dans une scène reçue | Seul YouTube est ouvert à la lecture, dans une fenêtre isolée (`sandbox`) |
+| Disque rempli par une personne | `spaces/` est limité à `MAX_DISK_GB` (10 Go par défaut), tous espaces réunis. Une fois plein, un dessin qui diminue est encore enregistré |
 
-À faire avant une mise en ligne : définir le mot de passe, sinon un inconnu peut créer des espaces et remplir le disque. La place d'un espace n'a pas encore de limite.
+Avant une mise en ligne : HTTPS et un mot de passe, sinon un inconnu peut créer des espaces et prendre toute cette place.
 
 ## Pages
 
@@ -251,7 +253,7 @@ Sans mot de passe : `login`, `uploads`, `shares` et `/mcp`. Toutes les autres r�
 | `GET /api/spaces/:key/media/:name` | Le fichier, entier ou en partie (`Range`) |
 | `GET /api/spaces/:key/:scene/events` | Flux vers l'onglet : scène complète, puis modifications, demandes de Claude et suppression |
 | `POST /api/spaces/:key/:scene/changes` | Modifications d'un onglet |
-| `DELETE /api/spaces/:key/:scene` | Supprime la scène et son lien de lecture. Ses onglets ouverts passent à une autre scène |
+| `DELETE /api/spaces/:key/:scene` | Supprime la scène, son lien de lecture et les fichiers qu'elle est seule à montrer. Ses onglets ouverts passent à une autre scène |
 | `POST` et `DELETE /api/spaces/:key/:scene/share` | Donne le jeton de lecture de la scène, ou arrête son partage |
 | `GET /api/shares/:token` | La scène partagée |
 | `GET /api/shares/:token/media/:name` | Un fichier, seulement s'il est dans cette scène |
@@ -298,7 +300,7 @@ Défauts signalés, sur les éléments changés seulement. Ce sont des avertisse
 
 | Besoin | Choix | Alternatives | Raison |
 |---|---|---|---|
-| Serveur HTTP | Hono 4.13 et `@hono/node-server` 2.1 | Fastify 5.12, Express 5.3 | Aucune dépendance, flux inclus, déjà utilisé dans parpaing |
+| Serveur HTTP | Hono 4.13 et `@hono/node-server` 2.1 | Fastify 5.12, Express 5.3 | Aucune dépendance, flux inclus |
 | MCP | `@modelcontextprotocol/server` 2.5 | `fastmcp` 4.30, `@modelcontextprotocol/sdk` 1.32 | SDK officiel actuel, se branche sur Hono sans adaptateur |
 | Validation | `zod` 4.6 | Valibot, ArkType | Déjà apporté par le SDK MCP |
 | Dessin pendant la lecture | `exportToSvg` d'Excalidraw | `excalidraw-animate` 0.7, deuxième éditeur en lecture seule | Mêmes traits que l'éditeur. `excalidraw-animate` dessine une scène trait par trait, sans passage entre frames |

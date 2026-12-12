@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,6 +66,48 @@ test("une scène supprimée prévient ses onglets, et une nouvelle scène du mê
   assert.deepEqual([listScenes(folder), messages.map((m) => m.event)], [["agents"], ["scene", "deleted"]]);
   assert.deepEqual([sceneIn(folder, "llm").read().length, sceneIn(folder, "agents").read().length], [0, 1]);
   deleteScene(folder, "jamais enregistrée");
+});
+
+test("supprimer une scène efface ses vidéos, sauf celles d'une autre scène", () => {
+  const folder = mkdtempSync(join(tmpdir(), "space-"));
+  const [own, removed, both] = ["1", "2", "3"].map((n) => `${n.repeat(16)}.mp4`);
+  mkdirSync(join(folder, "media"));
+  for (const file of [own, removed, both]) writeFileSync(join(folder, "media", file), "film");
+  const film = (id: string, fileId: string, more = {}) => ({ ...element(id, 1, 10), fileId, ...more });
+  sceneIn(folder, "llm").apply(change(film("1", own), film("2", removed, { isDeleted: true }), film("3", both)), "tab");
+  sceneIn(folder, "agents").apply(change(film("1", both, { isDeleted: true })), "tab");
+  writeFileSync(join(folder, "cassée.excalidraw"), "{ en cours");
+  sceneIn(folder, "vide").apply(change(film("1", own)), "tab");
+  deleteScene(folder, "vide");
+  assert.equal(readdirSync(join(folder, "media")).length, 3, "une scène illisible les montre peut-être");
+  deleteScene(folder, "cassée");
+  deleteScene(folder, "llm");
+  assert.deepEqual(readdirSync(join(folder, "media")), [both]);
+});
+
+test("la limite de place arrête un envoi, pas un dessin qui diminue", async () => {
+  const root = mkdtempSync(join(tmpdir(), "room-"));
+  const run = (max: string) => spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+    const { saveMedia } = await import(${JSON.stringify(new URL("../server/media.ts", import.meta.url).href)});
+    const { Change, sceneIn } = await import(${JSON.stringify(new URL("../server/scenes.ts", import.meta.url).href)});
+    mkdirSync("spaces/a", { recursive: true });
+    async function* film(n) { for (let i = 0; i < n; i++) yield Buffer.alloc(1000, i); }
+    const said = [];
+    const attempt = async (work) => said.push(await (async () => work())().then(() => "ok", (error) => error.status));
+    const draw = (words, version) => sceneIn("spaces/a", "llm").apply(Change.parse({ elements: [{ id: "1", version, text: "x".repeat(words) }] }), "tab");
+    await attempt(() => draw(2000, 1));
+    await attempt(() => saveMedia("spaces/a", "video/mp4", film(6)));
+    await attempt(() => saveMedia("spaces/a", "video/webm", film(6)));
+    said.push(readdirSync("spaces/a/media").length);
+    await attempt(() => draw(5000, 2));
+    await attempt(() => draw(10, 3));
+    rmSync("spaces/a/media", { recursive: true });
+    await attempt(() => saveMedia("spaces/a", "video/webm", film(6)));
+    console.log(said.join());
+  `], { cwd: root, env: { ...process.env, MAX_DISK_GB: max }, encoding: "utf8" });
+  assert.equal(run("0.00001").stdout.trim(), "ok,ok,507,1,507,ok,ok", "10 Ko en tout");
+  assert.match(run("10Go").stderr, /MAX_DISK_GB doit être un nombre/);
 });
 
 test("un fichier illisible n'est jamais écrasé", () => {

@@ -4,6 +4,9 @@ import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
+import { isFile } from "./names.ts";
+import { takeRoom } from "./room.ts";
+import { listScenes } from "./spaces.ts";
 
 const nonce = () => randomInt(2 ** 31);
 
@@ -80,6 +83,12 @@ export class Scene {
     this.#write();
   }
 
+  /** Les vidéos et images de media/, même retirées du dessin : Ctrl+Z peut les remettre. */
+  media() {
+    this.#readDisk();
+    return new Set([...this.#elements.values()].map(({ fileId }) => fileId).filter(isFile));
+  }
+
   /** Efface le fichier. Les onglets ouverts quittent la scène, sinon ils la réécriraient. */
   delete() {
     rmSync(this.#path, { force: true });
@@ -148,6 +157,8 @@ export class Scene {
   #write() {
     const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excali-motion", ...this.#content() }, null, 2);
     if (text === this.#text) return;
+    const added = text.length - (this.#text?.length ?? 0);
+    if (added > 0) takeRoom(added); // même sans place, un dessin qui diminue est enregistré
     // Écrire à côté puis renommer : le fichier n'est jamais à moitié écrit.
     writeFileSync(`${this.#path}.tmp`, text);
     renameSync(`${this.#path}.tmp`, this.#path);
@@ -167,8 +178,20 @@ export function sceneIn(folder: string, name: string) {
   return scenes.get(id)!;
 }
 
+/** Les fichiers que cette scène est seule à montrer. */
+function ownMedia(folder: string, name: string) {
+  try {
+    const others = listScenes(folder).filter((other) => other !== name).map((other) => sceneIn(folder, other).media());
+    return [...sceneIn(folder, name).media()].filter((file) => !others.some((media) => media.has(file)));
+  } catch {
+    return []; // une scène illisible les montre peut-être
+  }
+}
+
 /** Une nouvelle scène du même nom sera vide : l'ancienne sort aussi de la mémoire. */
 export function deleteScene(folder: string, name: string) {
+  const media = ownMedia(folder, name);
   sceneIn(folder, name).delete();
   scenes.delete(idOf(pathOf(folder, name)));
+  for (const file of media) rmSync(join(folder, "media", file), { force: true });
 }

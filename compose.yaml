@@ -7,5 +7,7 @@ services:
   server:
     build: { context: ., target: server }
     init: true
-    environment: { APP_PASSWORD: "${APP_PASSWORD:-}" }
+    environment:
+      APP_PASSWORD: "${APP_PASSWORD:-}" # vide : l'app s'ouvre sans mot de passe
+      MAX_DISK_GB: "${MAX_DISK_GB:-10}" # place de toutes les scènes et vidéos, en Go
     volumes: ["./spaces:/app/spaces"]

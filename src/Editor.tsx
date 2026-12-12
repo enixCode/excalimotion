@@ -147,7 +147,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
 
   /** Les onglets ouverts sur la scène la quittent, celui-ci compris (sync.ts). */
   async function remove(name: string) {
-    if (!confirm(`Supprimer la scène « ${name} » ? Son dessin et son lien de lecture sont effacés pour toujours.`)) return;
+    if (!confirm(`Supprimer la scène « ${name} » ? Son dessin, ses vidéos et son lien de lecture sont effacés pour toujours.`)) return;
     if (await ask("DELETE", urlOf(name))) setScenes((scenes) => scenes.filter((other) => other !== name));
   }
 

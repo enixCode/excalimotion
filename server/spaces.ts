@@ -1,14 +1,17 @@
 // Un espace est un dossier dont le nom est un UUID aléatoire. Connaître ce nom suffit pour y entrer.
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { takeRoom } from "./room.ts";
 
 const KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function createSpace(root: string) {
   const key = randomUUID();
+  const demo = join(root, "demo.excalidraw");
+  takeRoom(statSync(demo).size);
   mkdirSync(join(root, key));
-  copyFileSync(join(root, "demo.excalidraw"), join(root, key, "demo.excalidraw"));
+  copyFileSync(demo, join(root, key, "demo.excalidraw"));
   return key;
 }
 

@@ -13,10 +13,10 @@ import { serveMcp } from "./mcp.ts";
 import { saveMedia, uploadFolder } from "./media.ts";
 import { FILES, isFile, NAME_RULE, validName } from "./names.ts";
 import { Change, deleteScene, sceneIn, type Tab } from "./scenes.ts";
+import { ROOT } from "./room.ts";
 import { closeShare, findShare, openShare, sharedScenes } from "./shares.ts";
 import { createSpace, listScenes, spaceFolder } from "./spaces.ts";
 
-const ROOT = "spaces";
 /** Le mot de passe de toute l'app. Vide : elle s'ouvre sans. */
 const PASSWORD = process.env.APP_PASSWORD ?? "";
 const SESSION = "session";

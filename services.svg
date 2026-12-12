@@ -55,7 +55,8 @@
   <text x="796" y="250">Fusionne par élément</text>
   <text x="796" y="272">Écrit les fichiers</text>
   <text x="796" y="294">Prévient les onglets</text>
-  <text x="796" y="330" class="code">env APP_PASSWORD</text>
+  <text x="796" y="318" class="code">env APP_PASSWORD</text>
+  <text x="796" y="335" class="code">env MAX_DISK_GB</text>
 
   <!-- Clients vers web -->
   <path d="M240,126 L330,126 L330,160 L438,160" class="call"/>
@@ -95,5 +96,5 @@
 
   <!-- État -->
   <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur et sa barre d'étapes, fichiers synchronisés, lecture animée, vidéos, espaces, mot de passe, lien de lecture, MCP.</text>
-  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecture dans une iframe, partage en modification, limite de place par espace, export vidéo.</text>
+  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> lecture dans une iframe, partage en modification, export vidéo.</text>
 </svg>
