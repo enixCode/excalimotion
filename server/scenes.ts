@@ -2,7 +2,7 @@
 // Une modification, d'un onglet ou du disque, est toujours une liste d'éléments : la version la plus haute de chacun gagne.
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, renameSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { z } from "zod";
 
 const nonce = () => randomInt(2 ** 31);
@@ -22,7 +22,9 @@ export const Change = z.object({
 });
 type Element = z.infer<typeof Element>;
 export type Change = z.infer<typeof Change>;
-export type Tab = (event: "tab" | "scene" | "change" | "problem", data: unknown) => void;
+/** D'où vient une modification : le dessin d'un onglet, ou un outil (Claude, un éditeur de texte, git). */
+export type Origin = "tab" | "tool";
+export type Tab = (event: "tab" | "scene" | "change" | "problem" | "job", data: unknown) => void;
 
 // La même règle que reconcileElements d'Excalidraw, pour que le serveur et les onglets gardent le même élément.
 const wins = (next: Element, current?: Element) =>
@@ -55,10 +57,20 @@ export class Scene {
     };
   }
 
-  /** La modification d'un onglet : fusionnée, envoyée aux autres onglets, écrite. */
-  apply(change: Change, from?: Tab) {
+  get tabs(): ReadonlySet<Tab> {
+    return this.#tabs;
+  }
+
+  /** Les éléments présents, dans l'ordre des calques. */
+  read() {
     this.#readDisk();
-    this.#merge({ ...change, elements: change.elements.filter((element) => wins(element, this.#elements.get(element.id))) }, "tab", from);
+    return this.#ordered().filter((element) => !element.isDeleted);
+  }
+
+  /** Une modification : fusionnée, envoyée aux autres onglets, écrite. */
+  apply(change: Change, origin: Origin, from?: Tab) {
+    this.#readDisk();
+    this.#merge({ ...change, elements: change.elements.filter((element) => wins(element, this.#elements.get(element.id))) }, origin, from);
     this.#write();
   }
 
@@ -93,10 +105,10 @@ export class Scene {
       .filter((element) => !element.isDeleted && !onDisk.has(element.id))
       .map((element) => ({ ...element, isDeleted: true, version: element.version + 1, versionNonce: nonce() }));
     this.#text = text;
-    this.#merge({ ...file, elements: [...changed, ...removed] }, "disk");
+    this.#merge({ ...file, elements: [...changed, ...removed] }, "tool");
   }
 
-  #merge(change: Change, origin: "tab" | "disk", from?: Tab) {
+  #merge(change: Change, origin: Origin, from?: Tab) {
     for (const element of change.elements) this.#elements.set(element.id, element);
     Object.assign(this.#appState, change.appState);
     Object.assign(this.#files, change.files);
@@ -121,4 +133,14 @@ export class Scene {
     renameSync(`${this.#path}.tmp`, this.#path);
     this.#text = text;
   }
+}
+
+const scenes = new Map<string, Scene>();
+
+/** La scène d'un espace, la même pour tous ceux qui l'ouvrent. Le nom est déjà vérifié par validName. */
+export function sceneIn(folder: string, name: string) {
+  const path = join(folder, `${name}.excalidraw`);
+  const id = path.toLowerCase(); // sous Windows, « LLM » et « llm » sont le même fichier
+  if (!scenes.has(id)) scenes.set(id, new Scene(path));
+  return scenes.get(id)!;
 }

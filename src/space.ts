@@ -28,6 +28,10 @@ export const forgetSpace = () => localStorage.removeItem(STORED);
 // La partie après # reste dans le navigateur : le serveur et ses journaux ne la voient pas.
 export const accessLink = (key: string) => `${location.origin}/open#${key}`;
 
+/** À taper une fois dans un terminal : Claude Code accède alors à cet espace, depuis tous ses projets. */
+export const claudeCommand = (key: string) =>
+  `claude mcp add --scope user --transport http excali-motion ${location.origin}/mcp --header "Authorization: Bearer ${key}"`;
+
 /** Ouvre un lien d'accès : ce navigateur utilise désormais cet espace. */
 export async function openAccessLink() {
   const key = location.hash.slice(1);

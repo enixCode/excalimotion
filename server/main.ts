@@ -1,16 +1,16 @@
 // L'API derrière nginx : les espaces et leurs scènes. Les fichiers et la fusion sont dans scenes.ts.
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
-import { createSpace, listScenes, spaceFolder } from "./spaces.ts";
+import { Answer, answerJob } from "./jobs.ts";
+import { serveMcp } from "./mcp.ts";
 import { NAME_RULE, validName } from "./names.ts";
-import { Change, Scene, type Tab } from "./scenes.ts";
+import { Change, sceneIn, type Tab } from "./scenes.ts";
+import { createSpace, listScenes, spaceFolder } from "./spaces.ts";
 
 const ROOT = "spaces";
-const scenes = new Map<string, Scene>();
 const tabs = new Map<string, Tab>();
 
 function folderOf(c: Context) {
@@ -23,10 +23,7 @@ function sceneOf(c: Context) {
   const name = c.req.param("scene")!;
   const folder = folderOf(c);
   if (!validName(name)) throw new HTTPException(400, { message: NAME_RULE });
-  const path = join(folder, `${name}.excalidraw`);
-  const id = path.toLowerCase(); // sous Windows, « LLM » et « llm » sont le même fichier
-  if (!scenes.has(id)) scenes.set(id, new Scene(path));
-  return scenes.get(id)!;
+  return sceneIn(folder, name);
 }
 
 const app = new Hono();
@@ -68,8 +65,22 @@ app.post("/api/spaces/:key/:scene/changes", async (c) => {
   const scene = sceneOf(c);
   const change = Change.safeParse(await c.req.json());
   if (!change.success) throw new HTTPException(400, { message: "Modification illisible." });
-  scene.apply(change.data, tabs.get(c.req.query("tab") ?? ""));
+  scene.apply(change.data, "tab", tabs.get(c.req.query("tab") ?? ""));
   return c.body(null, 204);
+});
+
+app.post("/api/jobs/:id", async (c) => {
+  const answer = Answer.safeParse(await c.req.json());
+  if (!answer.success) throw new HTTPException(400, { message: "Réponse illisible." });
+  answerJob(c.req.param("id"), answer.data);
+  return c.body(null, 204);
+});
+
+app.all("/mcp", (c) => {
+  const key = c.req.header("authorization")?.replace(/^Bearer /i, "") ?? "";
+  const folder = spaceFolder(ROOT, key);
+  if (!folder) throw new HTTPException(401, { message: "Unknown space key. In the editor, use the menu to copy the Claude Code command again." });
+  return serveMcp(c.req.raw, key, folder);
 });
 
 app.onError((error, c) => {

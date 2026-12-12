@@ -2,8 +2,8 @@
 
 Le schéma des services est dans [`services.svg`](../services.svg).
 
-- **Écrit** : l'éditeur, les espaces et leur lien d'accès, la synchronisation avec les fichiers.
-- **Reste à écrire** : la connexion de Claude Code (`mcp.ts`, `jobs.ts`), la lecture animée (`play/`), les liens de partage (`shares.json`), l'export vidéo.
+- **Écrit** : l'éditeur, les espaces et leur lien d'accès, la synchronisation avec les fichiers, la connexion de Claude Code, la grille numérotée.
+- **Reste à écrire** : la lecture animée (`play/`), les liens de partage (`shares.json`), l'export vidéo.
 
 ## Principe
 
@@ -66,7 +66,7 @@ Chaque modification est une liste d'éléments avec leur numéro de version, que
 | Origine | Chemin |
 |---|---|
 | L'éditeur, chez le propriétaire ou une personne invitée | Onglet, puis `server` |
-| Claude Code, par MCP | `server`, puis un onglet pour la conversion, puis `server` |
+| Claude Code, par MCP | `server`, puis les onglets ouverts, qui calculent les éléments sans rien changer. La première réponse revient à `server` |
 | Un outil qui modifie le fichier (VS Code, git) | Fichier, puis `server` |
 
 Pour chaque modification, `server` fait toujours la même chose :
@@ -96,9 +96,12 @@ excali-motion/
   src/                 dans le navigateur
     main.tsx           /edit, /play et /open
     space.ts           clé et liens dans localStorage
-    Editor.tsx         l'éditeur Excalidraw, la liste des scènes, le bouton « Partager »
+    Editor.tsx         l'éditeur Excalidraw, son menu, la liste des scènes
+    Grid.tsx           numérote les cases des frames
     sync.ts            envoie et reçoit les modifications
-    jobs.ts            exécute les demandes de Claude (conversion, image)
+    jobs.ts            exécute les demandes de Claude : modification, image
+    edit.ts            transforme le format court de Claude en éléments Excalidraw
+    arrow.ts           tracé d'une flèche entre deux éléments
     play/
       frames.ts        ordre, durée et courbe, correspondance des éléments
       compose.ts       interpolation, cascade, flèches, caméra
@@ -109,6 +112,9 @@ excali-motion/
     names.ts           noms de scène permis
     scenes.ts          fichiers, fusion, surveillance
     mcp.ts             outils de Claude Code
+    jobs.ts            demande un travail aux onglets ouverts
+    short.ts           format court lu par Claude
+    grid.ts            grille numérotée, partagée avec la page
   tests/
   spaces/
 ```
@@ -140,18 +146,31 @@ Le lecteur est une deuxième instance d'Excalidraw, en lecture seule, affichée 
 
 ## Connexion de Claude Code
 
+Le menu de l'éditeur, « Connecter Claude Code », copie cette commande avec la clé de l'espace :
+
 ```
-claude mcp add --transport http excali-motion http://localhost:8095/mcp --header "Authorization: Bearer <clé>"
+claude mcp add --scope user --transport http excali-motion http://localhost:8095/mcp --header "Authorization: Bearer <clé>"
 ```
 
 | Outil | Ce que Claude obtient |
 |---|---|
 | `list_scenes` | Les scènes de l'espace et leurs frames |
-| `read_scene` | Les éléments d'une frame, en version courte : clé, type, texte, position |
+| `read_scene` | Les éléments d'une frame ou de toute la scène, en version courte : identifiant, clé, type, texte, position dans la frame |
 | `edit_scene` | Ajouter, modifier ou supprimer des boîtes, textes, flèches et frames, sans JSON Excalidraw |
-| `view_scene` | L'image d'une frame, pour vérifier le résultat |
+| `view_scene` | L'image d'une frame ou de toute la scène, pour vérifier le résultat |
 
-Les trois derniers outils acceptent le nom d'une scène de l'espace ou un lien de partage.
+Règles de `edit_scene` :
+
+- Un identifiant connu modifie l'élément, et les champs absents gardent leur valeur. Un nouvel identifiant ajoute un élément.
+- Une demande est appliquée en entier, ou pas du tout si une partie est fausse.
+- Une flèche reliée (`from`, `to`) suit ses éléments. Le texte d'une boîte reste centré.
+- La même `key` dans deux frames désigne le même objet pour l'animation.
+
+## Grille numérotée
+
+Quand la grille d'Excalidraw est active (menu, ou Ctrl+'), chaque frame affiche des colonnes A, B, C… et des lignes 1, 2, 3…, en cases de 40 px. `view_scene` dessine la même grille sur l'image d'une frame. L'utilisateur et Claude peuvent donc nommer la même case, comme C4.
+
+## Limites de Claude Code
 
 `edit_scene` et `view_scene` demandent un onglet ouvert. Sans onglet, l'outil répond par l'adresse à ouvrir.
 

@@ -8,6 +8,8 @@
   html, body, #root { height: 100%; margin: 0; }
   .notice { font: 15px/1.5 system-ui, sans-serif; color: #1e1e1e; background: #fff3bf; border: 1px solid #b07a00; border-radius: 6px; padding: 6px 10px; margin: 0; max-width: 60ch; }
   .notice.floating { position: fixed; z-index: 10; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; }
+  .grid { position: fixed; z-index: 2; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+  @media (prefers-color-scheme: dark) { .grid { filter: invert(93%) hue-rotate(180deg); } } /* comme le dessin d'Excalidraw */
   .page { font: 15px/1.5 system-ui, sans-serif; padding: 16px; }
   .page button { font: inherit; margin-top: 10px; padding: 5px 10px; cursor: pointer; }
 </style>

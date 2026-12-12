@@ -2,7 +2,8 @@ import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useState, useSyncExternalStore } from "react";
 import { NAME_RULE, validName } from "../server/names.ts";
-import { accessLink, type Space } from "./space.ts";
+import { Grid } from "./Grid.tsx";
+import { accessLink, claudeCommand, type Space } from "./space.ts";
 import { openScene } from "./sync.ts";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -26,14 +27,11 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI>();
   const theme = useSyncExternalStore(onThemeChange, () => (dark.matches ? "dark" : "light"));
 
-  async function copyAccessLink() {
-    await navigator.clipboard.writeText(accessLink(space.key));
-    api?.setToast({
-      message: "Lien d'accès copié. Garde-le : il ouvre toutes tes scènes, et lui seul permet de les retrouver dans un autre navigateur.",
-      closable: true,
-      duration: 8000,
-    });
+  async function copy(text: string, message: string) {
+    await navigator.clipboard.writeText(text);
+    api?.setToast({ message, closable: true, duration: 8000 });
   }
+  const toggleGrid = () => api?.updateScene({ appState: { gridModeEnabled: !api.getAppState().gridModeEnabled } });
 
   return (
     <>
@@ -60,7 +58,24 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             <MainMenu.Item onSelect={newScene}>Nouvelle scène…</MainMenu.Item>
           </MainMenu.Group>
           <MainMenu.Separator />
-          <MainMenu.Item onSelect={copyAccessLink}>Copier mon lien d'accès</MainMenu.Item>
+          <MainMenu.Item
+            onSelect={() =>
+              copy(accessLink(space.key), "Lien d'accès copié. Garde-le : il ouvre toutes tes scènes, et lui seul permet de les retrouver dans un autre navigateur.")
+            }
+          >
+            Copier mon lien d'accès
+          </MainMenu.Item>
+          <MainMenu.Item
+            onSelect={() =>
+              copy(claudeCommand(space.key), "Commande copiée. Colle-la dans un terminal, puis relance Claude Code. Elle contient ta clé : ne la partage pas.")
+            }
+          >
+            Connecter Claude Code
+          </MainMenu.Item>
+          <MainMenu.Separator />
+          <MainMenu.Item onSelect={toggleGrid} shortcut="Ctrl+'">
+            Grille numérotée
+          </MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.LoadScene />
           <MainMenu.DefaultItems.Export />
@@ -72,6 +87,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
+      {api && <Grid api={api} />}
       {problem && (
         <p role="alert" className="notice floating">
           {problem}

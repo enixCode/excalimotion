@@ -3,6 +3,9 @@ import { CaptureUpdateAction, isInvisiblySmallElement, reconcileElements, restor
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
+import type { Job } from "../server/jobs.ts";
+import type { Origin } from "../server/scenes.ts";
+import { run } from "./jobs.ts";
 
 type Change = { elements: OrderedExcalidrawElement[]; appState: Partial<AppState>; files: BinaryFiles };
 
@@ -26,7 +29,7 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
     for (const id in files) sentFiles.add(id);
   };
 
-  function receive(change: Change, origin: "tab" | "disk") {
+  function receive(change: Change, origin: Origin) {
     remember(change);
     const settings = settingsOf({ ...api.getAppState(), ...change.appState });
     sentSettings = JSON.stringify(settings);
@@ -38,8 +41,8 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
         api.getAppState(),
       ),
       appState: settings as AppState,
-      // Ctrl+Z annule ce qu'un outil a écrit dans le fichier, pas ce qu'un autre onglet a dessiné.
-      captureUpdate: origin === "disk" ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+      // Ctrl+Z annule ce qu'un outil a changé, pas ce qu'un autre onglet a dessiné.
+      captureUpdate: origin === "tool" ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
     });
   }
 
@@ -104,9 +107,14 @@ export function openScene(url: string, setProblem: (problem: string) => void) {
         sendSoon();
       });
     });
-    on("change", ({ origin, ...change }: Change & { origin: "tab" | "disk" }) => {
+    on("change", ({ origin, ...change }: Change & { origin: Origin }) => {
       recovered();
       loaded.promise.then(() => receive(change, origin));
+    });
+    on("job", async ({ id, ...job }: Job & { id: string }) => {
+      await loaded.promise;
+      const answer = await run(api, job).then((ok) => ({ ok }), (error: Error) => ({ error: error.message }));
+      await fetch(`/api/jobs/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answer) });
     });
     source.onerror = () => {
       if (!explained) setProblem("Connexion au serveur perdue, nouvel essai dans quelques secondes. Tes modifications restent dans cet onglet.");
