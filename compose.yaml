@@ -1,0 +1,10 @@
+services:
+  web:
+    build: { context: ., target: web }
+    ports: ["127.0.0.1:8095:80"]
+    depends_on: [server]
+
+  server:
+    build: { context: ., target: server }
+    init: true
+    volumes: ["./spaces:/app/spaces"]

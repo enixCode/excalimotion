@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Le nom d'un espace est sa clé d'accès : seule la scène de démo est versionnée.
+spaces/*
+!spaces/demo.excalidraw

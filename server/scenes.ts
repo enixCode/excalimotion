@@ -1,0 +1,124 @@
+// Une scène : son fichier, ses éléments en mémoire (supprimés compris) et les onglets ouverts dessus.
+// Une modification, d'un onglet ou du disque, est toujours une liste d'éléments : la version la plus haute de chacun gagne.
+import { randomInt } from "node:crypto";
+import { existsSync, readFileSync, renameSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+import { z } from "zod";
+
+const nonce = () => randomInt(2 ** 31);
+
+const Element = z.looseObject({
+  id: z.string(),
+  version: z.number().default(1),
+  versionNonce: z.number().default(nonce),
+  isDeleted: z.boolean().default(false),
+  index: z.string().nullish(),
+  fileId: z.string().nullish(),
+});
+export const Change = z.object({
+  elements: z.array(Element),
+  appState: z.record(z.string(), z.unknown()).default({}),
+  files: z.record(z.string(), z.unknown()).default({}),
+});
+type Element = z.infer<typeof Element>;
+export type Change = z.infer<typeof Change>;
+export type Tab = (event: "tab" | "scene" | "change" | "problem", data: unknown) => void;
+
+// La même règle que reconcileElements d'Excalidraw, pour que le serveur et les onglets gardent le même élément.
+const wins = (next: Element, current?: Element) =>
+  !current || next.version > current.version || (next.version === current.version && next.versionNonce < current.versionNonce);
+
+const content = (element: Element) => JSON.stringify({ ...element, version: 0, versionNonce: 0, updated: 0 });
+
+export class Scene {
+  #path: string;
+  #text?: string; // ce que nous avons lu ou écrit en dernier : tout autre texte vient d'un autre outil
+  #elements = new Map<string, Element>();
+  #appState: Change["appState"] = {};
+  #files: Change["files"] = {};
+  #tabs = new Set<Tab>();
+
+  constructor(path: string) {
+    this.#path = path;
+  }
+
+  /** Envoie la scène à l'onglet, puis toutes ses modifications. Renvoie de quoi le retirer. */
+  join(tab: Tab) {
+    this.#readDisk();
+    tab("scene", { elements: this.#ordered(), appState: this.#appState, files: this.#files });
+    // Docker Desktop ne signale pas les changements d'un dossier placé sous C:\, donc watchFile relit la date du fichier.
+    if (!this.#tabs.size) watchFile(this.#path, { interval: 300 }, this.#onDisk);
+    this.#tabs.add(tab);
+    return () => {
+      this.#tabs.delete(tab);
+      if (!this.#tabs.size) unwatchFile(this.#path, this.#onDisk);
+    };
+  }
+
+  /** La modification d'un onglet : fusionnée, envoyée aux autres onglets, écrite. */
+  apply(change: Change, from?: Tab) {
+    this.#readDisk();
+    this.#merge({ ...change, elements: change.elements.filter((element) => wins(element, this.#elements.get(element.id))) }, "tab", from);
+    this.#write();
+  }
+
+  #onDisk = () => {
+    try {
+      this.#readDisk();
+    } catch (error) {
+      for (const tab of this.#tabs) tab("problem", (error as Error).message);
+    }
+  };
+
+  /** Transforme ce qu'un autre outil a écrit en éléments plus récents que les nôtres. */
+  #readDisk() {
+    const text = existsSync(this.#path) ? readFileSync(this.#path, "utf8") : undefined;
+    if (text === undefined || text === this.#text) return;
+    let file: Change;
+    try {
+      file = Change.parse(JSON.parse(text));
+    } catch {
+      this.#text = undefined; // le fichier réparé sera relu, même s'il est identique à l'ancien
+      // Sans cet arrêt, la prochaine sauvegarde écraserait un fichier en cours de correction.
+      throw new Error(`${basename(this.#path)} n'est pas une scène Excalidraw valide. Corrige le fichier ou supprime-le : rien n'est enregistré en attendant.`);
+    }
+    const onDisk = new Set(file.elements.map((element) => element.id));
+    const changed = file.elements.flatMap((element) => {
+      const current = this.#elements.get(element.id);
+      if (!current) return [element];
+      if (!current.isDeleted && content(element) === content(current)) return [];
+      return [{ ...element, version: Math.max(current.version, element.version) + 1, versionNonce: nonce() }];
+    });
+    const removed = [...this.#elements.values()]
+      .filter((element) => !element.isDeleted && !onDisk.has(element.id))
+      .map((element) => ({ ...element, isDeleted: true, version: element.version + 1, versionNonce: nonce() }));
+    this.#text = text;
+    this.#merge({ ...file, elements: [...changed, ...removed] }, "disk");
+  }
+
+  #merge(change: Change, origin: "tab" | "disk", from?: Tab) {
+    for (const element of change.elements) this.#elements.set(element.id, element);
+    Object.assign(this.#appState, change.appState);
+    Object.assign(this.#files, change.files);
+    for (const tab of this.#tabs) if (tab !== from) tab("change", { ...change, origin });
+  }
+
+  #ordered() {
+    const elements = [...this.#elements.values()];
+    // Un élément écrit à la main n'a pas d'index : on garde alors l'ordre du fichier, et l'éditeur attribue l'index.
+    if (!elements.every((element) => element.index)) return elements;
+    return elements.sort((a, b) => (a.index! < b.index! || (a.index === b.index && a.id < b.id) ? -1 : 1));
+  }
+
+  #write() {
+    const elements = this.#ordered().filter((element) => !element.isDeleted);
+    const used = new Set(elements.map((element) => element.fileId));
+    const files = Object.fromEntries(Object.entries(this.#files).filter(([id]) => used.has(id)));
+    const text = JSON.stringify({ type: "excalidraw", version: 2, source: "excali-motion", elements, appState: this.#appState, files }, null, 2);
+    if (text === this.#text) return;
+    // Écrire à côté puis renommer : le fichier n'est jamais à moitié écrit.
+    writeFileSync(`${this.#path}.tmp`, text);
+    renameSync(`${this.#path}.tmp`, this.#path);
+    this.#text = text;
+  }
+}

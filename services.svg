@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="560" viewBox="0 0 1010 560" role="img" aria-label="excali-motion : services et échanges">
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; fill: #1e1e1e; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { fill: #5c5f66; }
+    .h { font-size: 15px; font-weight: 700; }
+    .code { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 12px; }
+    .lbl { font-size: 12px; }
+    .ext { fill: #ffffff; stroke: #5c5f66; stroke-width: 1.4; }
+    .box { fill: #ffffff; stroke: #1971c2; stroke-width: 1.8; }
+    .docker { fill: #f1f7fd; stroke: #1971c2; stroke-width: 1.4; stroke-dasharray: 6 4; }
+    .file { fill: #fff9e6; stroke: #b07a00; stroke-width: 1.6; }
+    .call { stroke: #1e1e1e; stroke-width: 1.6; fill: none; marker-end: url(#tip); }
+    .live { stroke: #1971c2; stroke-width: 1.8; fill: none; stroke-dasharray: 5 4; marker-end: url(#tip-live); }
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e1e1e"/></marker>
+    <marker id="tip-live" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1971c2"/></marker>
+  </defs>
+  <rect width="1010" height="560" fill="#ffffff"/>
+
+  <text x="30" y="36" class="title">excali-motion : services et échanges</text>
+  <text x="30" y="58" class="sub">Le navigateur dessine tout. Le serveur garde un dossier par utilisateur, ouvert par un UUID. Un seul port, limité à ce PC.</text>
+
+  <!-- Clients -->
+  <rect x="30" y="96" width="210" height="60" rx="8" class="ext"/>
+  <text x="135" y="121" text-anchor="middle" class="h">Claude Code</text>
+  <text x="135" y="142" text-anchor="middle" class="sub">réglé avec la clé d'espace</text>
+
+  <rect x="30" y="196" width="210" height="150" rx="8" class="ext"/>
+  <text x="135" y="220" text-anchor="middle" class="h">Navigateur, 1 à n onglets</text>
+  <text x="46" y="246">Éditeur Excalidraw</text>
+  <text x="46" y="267">Lecteur animé</text>
+  <text x="46" y="288">Conversion des éléments</text>
+  <text x="46" y="309">Mesure du texte, images</text>
+  <text x="46" y="330">localStorage : clé, liens</text>
+
+  <!-- Docker -->
+  <rect x="420" y="84" width="560" height="282" rx="10" class="docker"/>
+  <text x="436" y="106" class="sub">Docker, réseau compose</text>
+
+  <rect x="440" y="126" width="180" height="220" rx="8" class="box"/>
+  <text x="530" y="152" text-anchor="middle" class="h">web</text>
+  <text x="530" y="172" text-anchor="middle" class="code">nginx:1.30.6-alpine</text>
+  <text x="456" y="206" class="code">/      page, polices</text>
+  <text x="456" y="228" class="code">/api   relais</text>
+  <text x="456" y="250" class="code">/mcp   relais</text>
+
+  <rect x="780" y="126" width="180" height="220" rx="8" class="box"/>
+  <text x="870" y="152" text-anchor="middle" class="h">server</text>
+  <text x="870" y="172" text-anchor="middle" class="code">node:26-slim</text>
+  <text x="796" y="206">Hono, SDK MCP</text>
+  <text x="796" y="228">Vérifie l'accès</text>
+  <text x="796" y="250">Fusionne par élément</text>
+  <text x="796" y="272">Écrit les fichiers</text>
+  <text x="796" y="294">Prévient les onglets</text>
+
+  <!-- Clients vers web -->
+  <path d="M240,126 L330,126 L330,160 L438,160" class="call"/>
+  <text x="250" y="118" class="lbl">MCP, :8095/mcp</text>
+  <path d="M240,236 L438,236" class="call"/>
+  <text x="250" y="228" class="lbl">HTTP, :8095</text>
+  <text x="250" y="254" class="lbl">page, modifications</text>
+  <path d="M440,310 L242,310" class="live"/>
+  <text x="250" y="302" class="lbl">flux en direct (SSE)</text>
+  <text x="250" y="328" class="lbl">modifications, demandes</text>
+
+  <!-- web et server -->
+  <path d="M620,236 L778,236" class="call"/>
+  <text x="632" y="228" class="lbl">HTTP, server:3000</text>
+  <path d="M780,310 L622,310" class="live"/>
+  <text x="632" y="302" class="lbl">flux en direct (SSE)</text>
+
+  <!-- Fichiers -->
+  <rect x="780" y="414" width="180" height="80" rx="8" class="file"/>
+  <text x="870" y="438" text-anchor="middle" class="h">spaces/</text>
+  <text x="870" y="460" text-anchor="middle" class="code">&lt;clé&gt;/*.excalidraw</text>
+  <text x="870" y="480" text-anchor="middle" class="code">shares.json</text>
+  <path d="M840,346 L840,412" class="call"/>
+  <text x="832" y="394" text-anchor="end" class="lbl">écrit</text>
+  <path d="M900,414 L900,348" class="call"/>
+  <text x="908" y="387" class="lbl">relit, 300 ms</text>
+
+  <rect x="440" y="414" width="180" height="62" rx="8" class="ext"/>
+  <text x="530" y="440" text-anchor="middle" class="h">VS Code, git</text>
+  <text x="530" y="461" text-anchor="middle" class="sub">modification directe</text>
+  <path d="M620,445 L778,445" class="call"/>
+  <text x="632" y="437" class="lbl">fichier, sur ce PC</text>
+
+  <text x="30" y="440" class="sub">Dépendance externe : npm, à la construction</text>
+  <text x="30" y="460" class="sub">seulement. Aucune pendant l'utilisation.</text>
+
+  <!-- État -->
+  <text x="30" y="518"><tspan font-weight="700">Existe :</tspan> web, server, éditeur synchronisé avec les fichiers, espaces et lien d'accès.</text>
+  <text x="30" y="540"><tspan font-weight="700">Reste à écrire :</tspan> connexion MCP, lecteur animé, /play, liens de partage (shares.json), export vidéo.</text>
+</svg>
