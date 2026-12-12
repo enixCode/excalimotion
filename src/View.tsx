@@ -9,7 +9,7 @@ import { useTheme } from "./theme.ts";
 
 export type Shared = { name: string; elements: ExcalidrawElement[]; appState: Partial<AppState>; files: BinaryFiles; mediaUrl: string };
 
-/** A shared scene: the presentation first, then the drawing, without being able to change anything in it. */
+/** A shared scene: the presentation first, then the drawing, without being able to change anything in it. In the page of another site, only the presentation. */
 export function View({ name, elements, appState, files, mediaUrl }: Shared) {
   const theme = useTheme();
   const [{ scene, drawing }] = useState(() => {
@@ -20,9 +20,11 @@ export function View({ name, elements, appState, files, mediaUrl }: Shared) {
   const first = framesOf(scene)[0];
   const [playing, setPlaying] = useState(Boolean(first));
   const background = appState.viewBackgroundColor ?? "#ffffff";
+  const embedded = Boolean(first) && window.parent !== window;
   return (
     <div className="app">
-      <div className="editor">
+      {/* Even hidden, Excalidraw loads the fonts of the drawing. */}
+      <div className="editor" style={embedded ? { visibility: "hidden" } : undefined}>
         <Excalidraw
           langCode="en"
           theme={theme}
@@ -44,7 +46,7 @@ export function View({ name, elements, appState, files, mediaUrl }: Shared) {
         {/* On mobile, Excalidraw does not show renderTopRightUI in read-only mode. */}
         {first && <button type="button" className={theme === "dark" ? "read dark" : "read"} onClick={() => setPlaying(true)}>Play</button>}
       </div>
-      {playing && <Player {...{ scene, files, mediaUrl, background }} start={{ frame: first, step: 1 }} dark={theme === "dark"} onClose={() => setPlaying(false)} />}
+      {playing && <Player {...{ name, scene, files, mediaUrl, background }} start={{ frame: first, step: 1 }} dark={theme === "dark"} onClose={embedded ? undefined : () => setPlaying(false)} />}
     </div>
   );
 }

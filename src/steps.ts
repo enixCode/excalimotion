@@ -1,7 +1,7 @@
 // The model of the steps, without a browser. A `Scene` contains all the elements, of all the steps. These functions change it.
 // A change holds from the step where it is made, until the next change of the same thing. The earlier steps do not move.
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { Effect } from "../server/short.ts";
+import { type Effect, type Timing, timingOf, withTiming } from "../server/short.ts";
 import { countSteps, isObject, keyOf, labelOf, newKey, objectsAt, stepOf, type Tags, untilOf, versionsOf } from "./links.ts";
 
 type Element = ExcalidrawElement;
@@ -237,6 +237,11 @@ export const unlink = (scene: Scene, objects: readonly Element[]) => objects.for
 /** Changes the size of the frames. Their content does not move. */
 export const resize = (scene: Scene, frames: readonly Element[], { width, height }: { width: number; height: number }) =>
   frames.forEach((frame) => patch(scene, frame, { width, height }));
+
+export const timingIn = (frame: Element) => timingOf(frame.type === "frame" ? frame.name : null);
+/** Changes how playback arrives at the frames. It is written in their names. */
+export const setTiming = (scene: Scene, frames: readonly Element[], timing: Partial<Timing>) =>
+  frames.forEach((frame) => frame.type === "frame" && patch(scene, frame, { name: withTiming(frame.name, { ...timingIn(frame), ...timing }) }));
 
 const insideOf = (scene: Scene, frame: Element) => present(scene).filter((element) => element.frameId === frame.id && isObject(element));
 

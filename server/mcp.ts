@@ -13,7 +13,7 @@ const Item = z.object({
   id: z.string().min(1).describe("An id of the scene: that element is modified, and the fields you omit keep their value. Any other id: a new element is added with this id."),
   type: z.enum(["frame", "rectangle", "ellipse", "diamond", "text", "arrow", "image", "embeddable"]).optional().describe("Required for a new element."),
   frame: z.string().optional().describe("Id or name of the frame that holds the element."),
-  name: z.string().optional().describe("Frames only. Frames play in the order of their names: 01, 02, 03."),
+  name: z.string().optional().describe("Frames only. Frames play in the order of their names: 01, 02, 03. The name can end with the timing of the animation in this frame, such as 03 Role [1200ms easeOut]: 0 to 10000 ms (700 by default), then linear, easeIn, easeOut or easeInOut. Use it only if the user asks for a speed."),
   key: z.string().optional().describe("Same key in two frames = same object: the animation moves it from one frame to the next. Without a key, it fades in and out. An empty string removes the link."),
   step: z.number().int().min(1).max(99).optional().describe("The step of its frame where the element appears, 1 by default. The user clicks through the steps of a frame, then goes to the next frame. To move, resize or recolor an element inside its frame, add a second element with the same key and frame, at its new place and at a later step: it replaces the first one, which slides to it. Do the same for the arrows bound to it."),
   until: z.number().int().min(0).max(99).optional().describe("The last step of its frame where the element is visible. Without it, the element stays until the last step. 0 removes it."),

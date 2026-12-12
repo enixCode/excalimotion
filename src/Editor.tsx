@@ -3,15 +3,15 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NAME_RULE, validName } from "../server/names.ts";
-import { type Effect, EFFECTS, framesOf } from "../server/short.ts";
+import { CURVES, type Effect, EFFECTS, framesOf, type Timing } from "../server/short.ts";
 import { Connect } from "./Connect.tsx";
 import type { Doc } from "./doc.ts";
 import { FORMATS, formatOf, sizeIn } from "./formats.ts";
 import { canLink, effectOf, isObject, stepOf, twinsOf, versionsOf } from "./links.ts";
 import { dropVideo, imageId } from "./media.ts";
 import { Player, type Playing } from "./play/Player.tsx";
-import { accessLink, readingLink, type Space } from "./space.ts";
-import { arriveAt, canRevert, link, resize, revert, setEffect, unlink } from "./steps.ts";
+import { accessLink, embedCode, readingLink, type Space } from "./space.ts";
+import { arriveAt, canRevert, link, resize, revert, setEffect, setTiming, timingIn, unlink } from "./steps.ts";
 import { openScene } from "./sync.ts";
 import { useTheme } from "./theme.ts";
 import { Timeline } from "./Timeline.tsx";
@@ -26,6 +26,8 @@ function newScene() {
   else alert(NAME_RULE);
 }
 
+const DURATIONS = [300, 500, 700, 1000, 1500, 2000, 3000];
+const CURVE_NAMES: Record<(typeof CURVES)[number], string> = { linear: "Constant speed", easeIn: "Slow start", easeOut: "Slow end", easeInOut: "Slow start and end" };
 const EFFECT_NAMES: Record<Effect, string> = { draw: "Draw", fade: "Fade", flow: "Moving dashes", dot: "Moving dot" };
 
 type Selection = Pick<AppState, "selectedElementIds" | "stats">;
@@ -153,13 +155,24 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     if (await ask("DELETE", urlOf(name))) setScenes((scenes) => scenes.filter((other) => other !== name));
   }
 
-  async function share(method: "POST" | "DELETE") {
-    const response = await ask(method, `${urlOf(scene)}/share`);
+  async function share() {
+    const response = await ask("POST", `${urlOf(scene)}/share`);
     if (!response) return;
-    setIsShared(method === "POST");
-    if (method === "DELETE") return api?.setToast({ message: "Sharing stopped: the read-only link no longer works.", closable: true });
-    const { token } = (await response.json()) as { token: string };
-    await copy(readingLink(token), "Read-only link copied. It opens this scene without a password: you can play it and see the drawing, not change it.");
+    setIsShared(true);
+    return ((await response.json()) as { token: string }).token;
+  }
+  async function copyLink() {
+    const token = await share();
+    if (token) await copy(readingLink(token), "Read-only link copied. It opens this scene without a password: you can play it and see the drawing, not change it.");
+  }
+  async function copyEmbed() {
+    const token = await share();
+    if (token) await copy(embedCode(token, scene, frames[0]), "Code copied. Paste it in the HTML of your page: the animation plays there, without a password.");
+  }
+  async function stopSharing() {
+    if (!(await ask("DELETE", `${urlOf(scene)}/share`))) return;
+    setIsShared(false);
+    api?.setToast({ message: "Sharing stopped: the read-only link and the embedded pages no longer work.", closable: true });
   }
 
   const frames = framesOf(doc.elements);
@@ -168,7 +181,7 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
   function play(api: ExcalidrawImperativeAPI) {
     doc.flush();
     if (!active) return api.setToast({ message: "Nothing to play: draw a frame first (key F). The animation shows the frames one after the other.", closable: true });
-    setPlaying({ scene: doc.elements, files: api.getFiles(), mediaUrl, background: api.getAppState().viewBackgroundColor, start: { frame: active, step: doc.stepOfFrame(active) } });
+    setPlaying({ name: scene, scene: doc.elements, files: api.getFiles(), mediaUrl, background: api.getAppState().viewBackgroundColor, start: { frame: active, step: doc.stepOfFrame(active) } });
   }
 
   function show(api: ExcalidrawImperativeAPI, frame: ExcalidrawElement, step: number) {
@@ -204,9 +217,13 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
     for (const frame of frames) if (doc.stepOfFrame(frame) < step && objects.some(({ frameId }) => frameId === frame.id)) doc.show(doc.scene.get(frame.id)!, step);
   }
 
-  /** The format of the chosen frames, or the size of another frame. */
+  /** The format of the chosen frames or the size of another frame, then how playback arrives at them. */
   function frameSettings(chosen: ExcalidrawElement[]) {
     const others = frames.filter((frame) => !chosen.includes(frame));
+    const timings = chosen.map(timingIn);
+    const duration = shared(timings.map((timing) => timing.duration));
+    const time = (to: readonly ExcalidrawElement[], timing: Partial<Timing>) => doc.change(() => setTiming(doc.scene, to, timing));
+    const isSame = (frame: ExcalidrawElement) => JSON.stringify(timingIn(frame)) === JSON.stringify(timings[0]);
     return (
       <div className="settings">
         <div className="size">Size <output>{shared(chosen.map(sizeText)) || "…"}</output></div>
@@ -233,6 +250,22 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             </select>
           </label>
         )}
+        <label>
+          Animation
+          <select value={duration} onChange={({ target }) => time(chosen, { duration: Number(target.value) })}>
+            <option value="" hidden>…</option>
+            {[...new Set([...DURATIONS, ...timings.map((timing) => timing.duration)])].sort((a, b) => a - b).map((ms) => <option key={ms} value={ms}>{ms / 1000} s</option>)}
+          </select>
+        </label>
+        <label>
+          Curve
+          <select value={shared(timings.map(({ curve = "usual" }) => curve))} onChange={({ target }) => time(chosen, { curve: CURVES.find((curve) => curve === target.value) })}>
+            <option value="" hidden>…</option>
+            <option value="usual">Usual</option>
+            {CURVES.map((curve) => <option key={curve} value={curve}>{CURVE_NAMES[curve]}</option>)}
+          </select>
+        </label>
+        {chosen.every(isSame) && !others.every(isSame) && <button type="button" onClick={() => time(frames, { curve: undefined, ...timings[0] })}>Same animation for all frames</button>}
       </div>
     );
   }
@@ -318,8 +351,9 @@ export function Editor({ space, scene }: { space: Space; scene: string }) {
             <MainMenu.Item onSelect={newScene}>New scene…</MainMenu.Item>
           </MainMenu.Group>
           <MainMenu.Separator />
-          <MainMenu.Item onSelect={() => share("POST")}>Copy the read-only link</MainMenu.Item>
-          {isShared && <MainMenu.Item onSelect={() => share("DELETE")}>Stop sharing</MainMenu.Item>}
+          <MainMenu.Item onSelect={copyLink}>Copy the read-only link</MainMenu.Item>
+          <MainMenu.Item onSelect={copyEmbed}>Copy the embed code</MainMenu.Item>
+          {isShared && <MainMenu.Item onSelect={stopSharing}>Stop sharing</MainMenu.Item>}
           <MainMenu.Separator />
           <MainMenu.Item
             onSelect={() =>

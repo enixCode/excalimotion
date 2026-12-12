@@ -2,8 +2,8 @@
 
 The diagram of the services is in [`services.svg`](../services.svg).
 
-- **Written**: the editor and its steps bar, the spaces and their access link, the password, the read-only link, the sync with the files, the Claude Code connection, the animated playback, the videos, GIFs and YouTube.
-- **Still to write**: playback in an iframe, sharing a scene for editing, the video export.
+- **Written**: the editor and its steps bar, the spaces and their access link, the password, the read-only link, the sync with the files, the Claude Code connection, the animated playback and its recording, its display in another site, the videos, GIFs and YouTube.
+- **Still to write**: sharing a scene for editing.
 
 ## Principle
 
@@ -123,6 +123,7 @@ excalimotion/
       frames.ts        list of steps, pieces and framing of each one
       stage.ts         drawing of the pieces and transition from one step to the next
       Player.tsx       playback window, keyboard and buttons
+      record.ts        films the playback in an MP4 file
   server/
     main.ts            HTTP routes
     spaces.ts          spaces
@@ -182,7 +183,7 @@ A link between two frames is never guessed, neither from the text nor from the p
 ## Animated playback
 
 1. Excalidraw draws each object as SVG (`exportToSvg`), only once. The text of a box is a separate piece, so it does not get distorted.
-2. The browser moves from one step to the next with Web Animations, in 0.7 s.
+2. The browser moves from one step to the next with Web Animations, in 0.7 s or in the time written in the name of the frame.
 3. The next step is drawn in advance.
 
 | Piece | Transition |
@@ -199,10 +200,32 @@ A link between two frames is never guessed, neither from the text nor from the p
 | `flow` | Dashed stroke, `stroke-dashoffset` in a loop |
 | `dot` | A circle follows the path (`offset-path`), in a loop |
 
+- **Timing in the name of the frame**: `03 Role [1200ms easeOut]`. No other storage: the user sees it, Claude can write it, excalidraw.com keeps it, and Ctrl+Z undoes it. The order of the frames ignores it. A tag with an unknown word is an ordinary name.
 - **Same wobble everywhere**: Excalidraw changes the freehand stroke at each duplication. Playback keeps the one of the first frame played, so an object that did not change stays still.
 - **Nothing is written**: the player receives the elements and has no access to `sync.ts`. It also holds the keyboard, which the editor listens to on the whole page.
 - **Smoothness measured** at 1920 × 1080 on an Intel Iris Xe, with 30 moving objects: 60 frames per second as long as at most 10 objects change shape at the same time, about 30 beyond that.
 - **Browser without the CSS property `d`**: an object that changes size fades instead of transforming.
+
+## Playback in another site
+
+`/view#<token>` in an iframe shows only the playback, without "Close".
+
+- **No password and no space key**: the page reads only the shared scene.
+- **The keyboard stays in the host page** until the visitor clicks in the animation.
+- **Excalidraw is still loaded, hidden**: it brings the fonts of the drawing.
+
+## Recording
+
+`record.ts` uses only the browser: `getDisplayMedia` captures the tab, Region Capture cuts it to the drawing, `MediaRecorder` writes the MP4 (H.264 and AAC).
+
+| Problem measured in Chrome 158 | Answer |
+|---|---|
+| The first encoder of a tab starts in about 5 s and loses the images meanwhile | A first film is thrown away. The button shows "Starting…" |
+| A still tab is filmed at a few images per second, and the start of an animation is lost | A pixel that always changes keeps the capture at 60 |
+| The size of the video is the one of the window | The capture asks for 1080p, and Chrome draws the page up to twice finer |
+
+- **Measured** at 1920 × 1080: 60 images per second, and about 50 on a busy computer.
+- **Limits**: Chrome and Edge on a computer only. The recording runs in real time, at the pace of the user.
 
 ## Videos, GIFs and YouTube
 
@@ -238,7 +261,7 @@ Before going online: an HTTPS proxy and a password, otherwise a stranger can cre
 | Address | Role |
 |---|---|
 | `/edit/<scene>` | The editor, on a scene of its own space, with the key from localStorage |
-| `/view#<token>` | A shared scene: the presentation, then the drawing in read-only mode |
+| `/view#<token>` | A shared scene: the presentation, then the drawing in read-only mode. In an iframe, only the presentation |
 | `/open#<key>` | Saves the key in this browser |
 
 ## Routes
@@ -306,6 +329,7 @@ Defects reported, on the changed elements only. These are warnings: the drawing 
 | MCP | `@modelcontextprotocol/server` 2.5 | `fastmcp` 4.30, `@modelcontextprotocol/sdk` 1.32 | Current official SDK, plugs into Hono without an adapter |
 | Validation | `zod` 4.6 | Valibot, ArkType | Already brought by the MCP SDK |
 | Drawing during playback | `exportToSvg` of Excalidraw | `excalidraw-animate` 0.7, a second read-only editor | Same strokes as the editor. `excalidraw-animate` draws a scene stroke by stroke, with no transition between frames |
+| Video | `getDisplayMedia` and `MediaRecorder`, included in the browser | Chromium and FFmpeg in a container, WebCodecs with an MP4 package | No package, and the videos, GIFs and YouTube are filmed with their sound |
 | Access | Signed cookie and constant-time comparison, included in Hono | Authelia, oauth2-proxy, nginx `auth_basic` | No package. `auth_basic` would block Claude Code and the read-only links |
 | Notify the browser | Server-Sent Events, included in Hono | WebSocket (`ws`), Socket.IO | No package, automatic reconnection |
 | Animation | Web Animations, included in the browser | anime.js 5, GSAP 3.15, Motion 15 | No package. These libraries do neither the links between objects nor the order of the layers, and GSAP is not under a free license |

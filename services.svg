@@ -31,7 +31,7 @@
   <rect x="30" y="196" width="210" height="150" rx="8" class="ext"/>
   <text x="135" y="220" text-anchor="middle" class="h">Browser, 1 to n tabs</text>
   <text x="46" y="246">Excalidraw editor</text>
-  <text x="46" y="267">Player, read-only page</text>
+  <text x="46" y="267">Player, video recording</text>
   <text x="46" y="288">Element conversion</text>
   <text x="46" y="309">Text measuring, images</text>
   <text x="46" y="330">localStorage: space key</text>
@@ -96,6 +96,6 @@
   <text x="30" y="460" class="sub">YouTube only to play its videos.</text>
 
   <!-- Status -->
-  <text x="30" y="518"><tspan font-weight="700">Exists:</tspan> web, server, editor and its steps bar, synced files, animated playback, videos, spaces, password, read-only link, MCP.</text>
-  <text x="30" y="540"><tspan font-weight="700">Still to write:</tspan> playback in an iframe, sharing for editing, video export.</text>
+  <text x="30" y="518"><tspan font-weight="700">Exists:</tspan> web, server, editor and its steps bar, synced files, animated playback and its recording, videos, spaces, password, read-only link, MCP.</text>
+  <text x="30" y="540"><tspan font-weight="700">Still to write:</tspan> sharing a scene for editing.</text>
 </svg>

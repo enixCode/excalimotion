@@ -3,15 +3,23 @@ import { exportToSvg, getCommonBounds } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawLinearElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { isFilm } from "../../server/names.ts";
+import type { Timing } from "../../server/short.ts";
 import { effectOf } from "../links.ts";
+import { timingIn } from "../steps.ts";
 import { type Box, entranceOrder, framingOf, type Piece, piecesOf, type View } from "./frames.ts";
 
 type Film = HTMLVideoElement | HTMLImageElement | HTMLIFrameElement;
 /** A drawn piece. A film (video, GIF, YouTube) has an empty frame, filled when it is on screen. */
 type Drawn = Piece & { node: SVGSVGElement | HTMLElement; box: Box; film?: Film };
 
-const TIMING = { duration: 700, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "backwards" } as const;
-const CASCADE = 400; // ms between the first and the last entrance
+const EASINGS = { linear: "linear", easeIn: "ease-in", easeOut: "ease-out", easeInOut: "ease-in-out" };
+/** `moves` for what goes from one place to another, `enters` for what appears. */
+const effectsOf = ({ duration, curve }: Timing) => ({
+  moves: { duration, easing: curve ? EASINGS[curve] : "cubic-bezier(0.65, 0, 0.35, 1)", fill: "backwards" as const },
+  enters: { duration, easing: curve ? EASINGS[curve] : "ease-out", fill: "backwards" as const },
+  cascade: duration * 0.57, // between the first and the last entrance
+});
+type Effects = ReturnType<typeof effectsOf>;
 const LOOP = "loop"; // the name of the endless animations
 const STYLES = ["d", "fill", "stroke", "strokeWidth", "fillOpacity", "strokeOpacity", "opacity", "transform", "x", "y", "width", "height"] as const;
 
@@ -32,16 +40,16 @@ const place = (from: Box, to: Box, stretch: boolean) =>
     : `translate(${from.x - to.x + (from.width - to.width) / 2}px, ${from.y - to.y + (from.height - to.height) / 2}px)`;
 
 /** The stroke and its colors, from the old drawing to the new one. Both are in the page. */
-function reshape(a: Drawn, b: Drawn) {
+function reshape(a: Drawn, b: Drawn, { moves }: Effects) {
   const from = partsOf(a.node);
   partsOf(b.node).forEach((part, i) => {
     const [before, after] = [getComputedStyle(from[i]), getComputedStyle(part)];
     const changed = STYLES.filter((style) => before[style] !== after[style]);
-    if (changed.length) part.animate(Object.fromEntries(changed.map((style) => [style, [before[style], after[style]]])), TIMING);
+    if (changed.length) part.animate(Object.fromEntries(changed.map((style) => [style, [before[style], after[style]]])), moves);
   });
   // The dot stays on its arrow while it moves.
   const tracks = [a, b].map(({ node, object }) => object.type === "arrow" && `path("${arrowParts(node, object).track}")`);
-  if (tracks[0] && tracks[1]) b.node.querySelector("circle")?.animate({ offsetPath: tracks as string[] }, TIMING);
+  if (tracks[0] && tracks[1]) b.node.querySelector("circle")?.animate({ offsetPath: tracks as string[] }, moves);
 }
 
 function svgNode(tag: string, attributes: Record<string, string | number>) {
@@ -87,7 +95,7 @@ function addLoop(svg: SVGSVGElement, arrow: ExcalidrawLinearElement) {
 let traces = 0;
 
 /** The arrow is drawn from its start to its end, then its head and its text appear. */
-function drawArrow({ node, object }: Drawn, delay: number) {
+function drawArrow({ node, object }: Drawn, delay: number, { moves }: Effects) {
   if (object.type !== "arrow") return;
   const { line, heads, track } = arrowParts(node, object);
   // A mask follows the path and uncovers the line: a dashed line thus keeps its dashes.
@@ -100,19 +108,19 @@ function drawArrow({ node, object }: Drawn, delay: number) {
     mask.remove();
     line.removeAttribute("mask");
   };
-  trace.animate({ strokeDashoffset: [1, 0] }, { ...TIMING, delay }).finished.then(done, done);
+  trace.animate({ strokeDashoffset: [1, 0] }, { ...moves, delay }).finished.then(done, done);
   const text = node.querySelector("text");
-  for (const part of text ? [...heads, text] : heads) part.animate({ opacity: [0, 1] }, { duration: 150, delay: delay + TIMING.duration * 0.8, fill: "backwards" });
+  for (const part of text ? [...heads, text] : heads) part.animate({ opacity: [0, 1] }, { duration: moves.duration * 0.2, delay: delay + moves.duration * 0.8, fill: "backwards" });
 }
 
-function enter(piece: Drawn, delay: number) {
-  if (effectOf(piece.object) === "fade") piece.node.animate({ opacity: [0, 1] }, { ...TIMING, delay });
-  else if (piece.object.type === "arrow") drawArrow(piece, delay);
-  else piece.node.animate({ opacity: [0, 1], transform: ["translateY(18px)", "none"] }, { ...TIMING, easing: "ease-out", delay });
+function enter(piece: Drawn, delay: number, effects: Effects) {
+  if (effectOf(piece.object) === "fade") piece.node.animate({ opacity: [0, 1] }, { ...effects.moves, delay });
+  else if (piece.object.type === "arrow") drawArrow(piece, delay, effects);
+  else piece.node.animate({ opacity: [0, 1], transform: ["translateY(18px)", "none"] }, { ...effects.enters, delay });
 }
 
-function leave({ node }: Drawn, duration = 400, transform = "none") {
-  const animation = node.animate({ opacity: [1, 0], transform: ["none", transform] }, { ...TIMING, duration, fill: "both" });
+function leave({ node }: Drawn, { moves }: Effects, duration = moves.duration * 0.57, transform = "none") {
+  const animation = node.animate({ opacity: [1, 0], transform: ["none", transform] }, { ...moves, duration, fill: "both" });
   const done = () => {
     node.remove();
     animation.cancel(); // this drawing will be used again if you come back to its frame
@@ -120,17 +128,17 @@ function leave({ node }: Drawn, duration = 400, transform = "none") {
   animation.finished.then(done, () => {});
 }
 
-function change(a: Drawn, b: Drawn) {
+function change(a: Drawn, b: Drawn, effects: Effects) {
   b.node.before(a.node);
   if (sameForm(a, b)) {
-    reshape(a, b);
+    reshape(a, b, effects);
     a.node.remove();
     const from = hasPath(b) ? `translate(${a.box.x - b.box.x}px, ${a.box.y - b.box.y}px)` : place(a.box, b.box, true);
-    b.node.animate({ transform: [from, "none"] }, TIMING);
+    b.node.animate({ transform: [from, "none"] }, effects.moves);
   } else {
     const stretch = hasPath(a) && hasPath(b);
-    b.node.animate({ opacity: [0, 1], transform: [place(a.box, b.box, stretch), "none"] }, TIMING);
-    leave(a, TIMING.duration, place(b.box, a.box, stretch));
+    b.node.animate({ opacity: [0, 1], transform: [place(a.box, b.box, stretch), "none"] }, effects.moves);
+    leave(a, effects, effects.moves.duration, place(b.box, a.box, stretch));
   }
 }
 
@@ -145,6 +153,7 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
   let shown = new Map<string, Drawn>();
   let framing: Box | undefined;
   let last = 0;
+  let filling = 0.94; // the part of the screen that the framing takes
   const passing = () => stage.getAnimations({ subtree: true }).filter((animation) => animation.id !== LOOP);
 
   async function openFilm(object: ExcalidrawElement): Promise<Film | undefined> {
@@ -232,8 +241,21 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
   function fit() {
     if (!framing) return "none";
     const { clientWidth, clientHeight } = stage.parentElement!;
-    const zoom = Math.min(clientWidth / framing.width, clientHeight / framing.height) * 0.94;
+    const zoom = Math.min(clientWidth / framing.width, clientHeight / framing.height) * filling;
     return (stage.style.transform = `scale(${zoom}) translate(${-framing.x - framing.width / 2}px, ${-framing.y - framing.height / 2}px)`);
+  }
+
+  /** For a video: the screen takes the format of the framing, as big as possible, with no margin. */
+  function film(on: boolean) {
+    const screen = stage.parentElement!;
+    screen.removeAttribute("style");
+    if (on && framing) {
+      const zoom = Math.min(screen.clientWidth / framing.width, screen.clientHeight / framing.height);
+      const even = (size: number) => `${2 * Math.floor((size * zoom) / 2)}px`; // the video formats need it
+      Object.assign(screen.style, { flex: "none", margin: "auto", width: even(framing.width), height: even(framing.height) });
+    }
+    filling = on ? 1 : 0.94;
+    fit();
   }
 
   async function show(index: number) {
@@ -257,7 +279,8 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
     // The next step is drawn in advance, once the animation is finished.
     const prepareNext = () => void (turn === last && views[index + 1] && drawingOf(views[index + 1]));
     if (first) return prepareNext();
-    stage.animate({ transform: [from, to] }, TIMING);
+    const effects = effectsOf(timingIn(frame));
+    stage.animate({ transform: [from, to] }, effects.moves);
 
     // A piece that leaves keeps its layer: just above the one that was before it.
     let below: Element | undefined;
@@ -272,17 +295,17 @@ export function openStage(stage: HTMLElement, scene: readonly ExcalidrawElement[
       // An arrow that changes shape is redrawn: distorting it would distort its path.
       if (now && (now.object.type !== "arrow" || sameForm(old, now))) {
         entering.delete(now);
-        change(old, now);
+        change(old, now, effects);
       } else {
         insert(stage, old.node, below ? below.nextSibling : stage.firstChild);
-        leave(old);
+        leave(old, effects);
       }
       below = now?.node ?? old.node;
     }
     const order = entranceOrder([...entering]);
-    for (const piece of entering) enter(piece, (order.indexOf(piece.object) / order.length) * CASCADE);
+    for (const piece of entering) enter(piece, (order.indexOf(piece.object) / order.length) * effects.cascade, effects);
     Promise.allSettled(passing().map((animation) => animation.finished)).then(prepareNext);
   }
 
-  return { show, fit };
+  return { show, fit, film };
 }

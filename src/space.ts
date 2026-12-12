@@ -40,6 +40,9 @@ export const accessLink = (key: string) => `${location.origin}/open#${key}`;
 
 /** A read-only link opens one single scene, without the password and without the space key. */
 export const readingLink = (token: string) => `${location.origin}/view#${token}`;
+/** The code to paste in the page of another site. A scene name contains nothing to escape (names.ts). */
+export const embedCode = (token: string, scene: string, { width, height } = { width: 16, height: 9 }) =>
+  `<iframe src="${readingLink(token)}" title="${scene}" loading="lazy" allow="autoplay; encrypted-media; fullscreen" style="width: 100%; aspect-ratio: ${Math.round(width)} / ${Math.round(height)}; border: 0"></iframe>`;
 export async function readShared(token: string): Promise<Shared> {
   const url = `/api/shares/${encodeURIComponent(token)}`;
   const response = await fetch(url);

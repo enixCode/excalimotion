@@ -25,6 +25,9 @@ Frames play in the order of their names: 01, 02, 03.
 | Choose a format: computer, phone, square, projector | Click the edge of the frame, then change "Format" at the top right. The drawing does not move: put back inside what is now outside |
 | Give a frame the size of another | Select the frame, then "Same size as" |
 | Type an exact size | Select the frame, then Alt+/, then change W (width) and H (height) |
+| Change the speed of the animation | Select the frame, then change "Animation" and "Curve" at the top right. "Same animation for all frames" copies them everywhere |
+
+**The speed is written in the name of the frame**: `03 Role [1200ms easeOut]`. You can also type it there: a time from 0 to 10000 ms, a curve, or both. The curves are `linear`, `easeIn`, `easeOut` and `easeInOut`. It applies when playback arrives at this frame and at each of its steps. Without it, an animation lasts 700 ms.
 
 A duplicated frame is a copy of the step you are viewing: a change made later in one does not pass to the other.
 
@@ -59,6 +62,26 @@ A file is 500 MB at most. YouTube needs the Internet, the rest does not.
 - Anyone who receives the link sees the scene, even if someone else passed it on.
 - "Stop sharing", in the menu, cuts the link for everyone. A new share gives a different link.
 - The link works only on this PC, until you [use your own domain](#use-your-own-domain).
+
+## Play a scene inside your web page
+
+1. Menu, then "Copy the embed code".
+2. Paste it in the HTML of your page.
+
+- Visitors need no password. They go forward with "Next" or the arrow keys, and see your changes when they reload the page.
+- They must be able to reach the address of the app: with `localhost` or a home network, only you see the animation. See [use your own domain](#use-your-own-domain).
+- "Stop sharing" also cuts the embedded pages.
+
+## Record a video
+
+1. Click "Play" and go to the step where the video must start.
+2. Click "Record a video" and accept to share this tab, with its sound. Wait until "Starting…" becomes "Stop and save".
+3. Go forward with the arrow keys, at your own pace.
+4. Click "Stop and save": the MP4 file is downloaded.
+
+- The video contains only the drawing, in the format of the frame, in 1080p if the window is big enough.
+- You need Chrome or Edge on a computer. The button does not show in another browser.
+- Close heavy programs first: a busy computer loses images.
 
 ## Connect an AI
 

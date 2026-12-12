@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { framesOf, timingOf, titleOf, withTiming } from "../server/short.ts";
 import { canLink, linkCopies, twinsOf } from "../src/links.ts";
 import { entranceOrder, framingOf, piecesOf, viewsOf } from "../src/play/frames.ts";
 
@@ -52,4 +53,18 @@ test("the steps of a frame: an object arrives at its own, a linked copy takes th
   assert.deepEqual(viewsOf(scene).map((view) => `${view.frame.id} ${view.step}`), ["F1 1", "F1 2", "F1 3", "F1 5", "F2 1", "F2 3"], "a step where nothing changes is not played");
   const shown = viewsOf(scene).map((view) => piecesOf(scene, view).map((piece) => `${piece.key}=${piece.elements[0].id}`).join(" "));
   assert.deepEqual(shown, ["box=a", "box=a go=go", "box=b box text=tb go=go", "box=b box text=tb go=go late=late", "bye=bye", ""]);
+});
+
+test("the timing at the end of the name of a frame", () => {
+  const read = (name: string | null) => { const { duration, curve } = timingOf(name); return `${titleOf(name)}|${duration}|${curve ?? ""}`; };
+  assert.deepEqual(
+    ["03 Role [1200ms easeOut]", "03 Role [1200 ms]", "Role [EASEIN]", "Role[0ms]", "Role [99999ms]", "[300ms]", "Role", null].map(read),
+    ["03 Role|1200|easeOut", "03 Role|1200|", "Role|700|easeIn", "Role|0|", "Role|10000|", "|300|", "Role|700|", "|700|"],
+  );
+  for (const name of ["Role []", "Role [draft]", "Role [1200ms bounce]", "[300ms] Role", "Role [1200]"]) assert.equal(read(name), `${name}|700|`, "an ordinary name");
+  assert.equal(withTiming("03 Role [1200ms easeOut]", { duration: 300 }), "03 Role [300ms]");
+  assert.equal(withTiming("03 Role [1200ms easeOut]", { duration: 700 }), "03 Role", "the usual timing writes nothing");
+  assert.deepEqual([withTiming(null, { duration: 700 }), withTiming(null, { duration: 300, curve: "linear" })], [null, "[300ms linear]"]);
+  const frames = [frame("b", { name: "Role 2" }), frame("a", { name: "Role [300ms]" }), frame("none", { name: "[300ms]" }), frame("c", { name: "Role 10 [linear]" })];
+  assert.deepEqual(framesOf(frames).map(({ id }) => id), ["none", "a", "b", "c"], "the timing does not change the order");
 });

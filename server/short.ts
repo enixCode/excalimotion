@@ -10,14 +10,31 @@ export type Effect = (typeof EFFECTS)[number];
 const round = (value: number) => Math.round(value * 10) / 10;
 const unless = <T>(value: T, usual: T) => (value === usual ? undefined : value);
 
+export const CURVES = ["linear", "easeIn", "easeOut", "easeInOut"] as const;
+/** How playback arrives at a frame, and at its steps. Without a curve, what moves and what appears each keep their own. */
+export type Timing = { duration: number; curve?: (typeof CURVES)[number] };
+const USUAL = 700, LONGEST = 10_000; // ms
+/** The timing is written at the end of the name of the frame: "03 Role [1200ms easeOut]". */
+const TAG = /\s*\[(?=[^\]\s])(?:(\d+) ?ms)? ?(linear|easeInOut|easeIn|easeOut)?\]\s*$/i;
+
+export const titleOf = (name?: string | null) => (name ?? "").replace(TAG, "");
+export function timingOf(name?: string | null): Timing {
+  const [, duration = USUAL, curve] = name?.match(TAG) ?? [];
+  return { duration: Math.min(Number(duration), LONGEST), curve: CURVES.find((known) => known.toLowerCase() === curve?.toLowerCase()) };
+}
+export function withTiming(name: string | null | undefined, { duration, curve }: Timing) {
+  const tag = [duration === USUAL ? "" : `${duration}ms`, curve].filter(Boolean).join(" ");
+  return [titleOf(name), tag && `[${tag}]`].filter(Boolean).join(" ") || null;
+}
+
 /** The frames in playback order: 2 before 10. */
 export const framesOf = <T extends Loose>(elements: readonly T[]) =>
-  elements.filter((element) => element.type === "frame").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "en", { numeric: true }));
+  elements.filter((element) => element.type === "frame").sort((a, b) => titleOf(a.name).localeCompare(titleOf(b.name), "en", { numeric: true }));
 
 /** A frame, by its id or by its name. */
 export function findFrame<T extends Loose>(elements: readonly T[], ref: string): T {
   const frames = framesOf(elements);
-  const frame = frames.find((f) => f.id === ref) ?? frames.find((f) => f.name === ref);
+  const frame = frames.find((f) => f.id === ref) ?? frames.find((f) => f.name === ref) ?? frames.find((f) => titleOf(f.name) === ref);
   if (!frame) throw new Error(`No frame "${ref}". Frames of this scene: ${frames.map((f) => `"${f.name ?? f.id}"`).join(", ") || "none"}.`);
   return frame;
 }
